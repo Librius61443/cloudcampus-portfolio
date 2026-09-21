@@ -1,0 +1,75 @@
+name: cloudcampus
+
+services:
+  mongodb:
+    image: mongo:8.0.28-noble
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USERNAME:?MONGO_ROOT_USERNAME is required}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}"
+
+      RESOURCE_DB_USERNAME: "${RESOURCE_DB_USERNAME:?RESOURCE_DB_USERNAME is required}"
+      RESOURCE_DB_PASSWORD: "${RESOURCE_DB_PASSWORD:?RESOURCE_DB_PASSWORD is required}"
+
+      RESERVATION_DB_USERNAME: "${RESERVATION_DB_USERNAME:?RESERVATION_DB_USERNAME is required}"
+      RESERVATION_DB_PASSWORD: "${RESERVATION_DB_PASSWORD:?RESERVATION_DB_PASSWORD is required}"
+
+      ACCESS_DB_USERNAME: "${ACCESS_DB_USERNAME:?ACCESS_DB_USERNAME is required}"
+      ACCESS_DB_PASSWORD: "${ACCESS_DB_PASSWORD:?ACCESS_DB_PASSWORD is required}"
+
+    ports:
+      - "127.0.0.1:27017:27017"
+
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongodb/01-create-service-users.js:/docker-entrypoint-initdb.d/01-create-service-users.js:ro
+      - ./mongodb/02-create-access-user.js:/docker-entrypoint-initdb.d/02-create-access-user.js:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mongosh --quiet
+          --username "$${MONGO_INITDB_ROOT_USERNAME}"
+          --password "$${MONGO_INITDB_ROOT_PASSWORD}"
+          --authenticationDatabase admin
+          --eval "quit(db.adminCommand('ping').ok ? 0 : 2)"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+    networks:
+      - cloudcampus
+
+  resource-service:
+    build:
+      context: ../resource-service
+
+    # TODO(deliverable-1): Supply MONGODB_URI and MONGODB_DATABASE, publish
+    # 127.0.0.1:8001, wait for MongoDB health, and add a Resource Service
+    # health check. Until this entry is complete, start only MongoDB by naming
+    # it explicitly: docker compose ... up --detach mongodb. The image startup
+    # command belongs in resource-service/Dockerfile.
+
+    networks:
+      - cloudcampus
+
+  reservation-service:
+    build:
+      context: ../reservation-service
+
+    # TODO(deliverable-1): Supply MONGODB_URI, MONGODB_DATABASE,
+    # RESOURCE_SERVICE_URL, and
+    # RESOURCE_SERVICE_TIMEOUT_SECONDS, publish 127.0.0.1:8002, wait for
+    # MongoDB and Resource Service health, and add a Reservation Service
+    # health check. The image startup command belongs in
+    # reservation-service/Dockerfile.
+
+    networks:
+      - cloudcampus
+
+volumes:
+  mongodb_data:
+
+networks:
+  cloudcampus:

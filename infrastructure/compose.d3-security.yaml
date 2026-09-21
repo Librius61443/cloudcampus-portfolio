@@ -1,0 +1,67 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.3@sha256:ff4257d0d64efbe99ed1ddfaf07765cc3c36dc7518bf8324d41961327f441c54
+    command:
+      - start-dev
+      - --import-realm
+      - --hostname=http://127.0.0.1:8080
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: "${KEYCLOAK_ADMIN_USERNAME:?KEYCLOAK_ADMIN_USERNAME is required}"
+      KC_BOOTSTRAP_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "false"
+      KEYCLOAK_ALICE_PASSWORD: "${KEYCLOAK_ALICE_PASSWORD:?KEYCLOAK_ALICE_PASSWORD is required}"
+      KEYCLOAK_BOB_PASSWORD: "${KEYCLOAK_BOB_PASSWORD:?KEYCLOAK_BOB_PASSWORD is required}"
+      KEYCLOAK_CAROL_PASSWORD: "${KEYCLOAK_CAROL_PASSWORD:?KEYCLOAK_CAROL_PASSWORD is required}"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./keycloak/cloudcampus-realm.json:/opt/keycloak/data/import/cloudcampus-realm.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - cloudcampus
+
+  resource-service:
+    environment:
+      OIDC_ISSUER: "http://127.0.0.1:8080/realms/cloudcampus"
+      OIDC_AUDIENCE: "cloudcampus-api"
+      OIDC_JWKS_URL: "http://keycloak:8080/realms/cloudcampus/protocol/openid-connect/certs"
+      OIDC_TIMEOUT_SECONDS: "2.0"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  reservation-service:
+    environment:
+      OIDC_ISSUER: "http://127.0.0.1:8080/realms/cloudcampus"
+      OIDC_AUDIENCE: "cloudcampus-api"
+      OIDC_JWKS_URL: "http://keycloak:8080/realms/cloudcampus/protocol/openid-connect/certs"
+      OIDC_TIMEOUT_SECONDS: "2.0"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  access-service:
+    environment:
+      OIDC_ISSUER: "http://127.0.0.1:8080/realms/cloudcampus"
+      OIDC_AUDIENCE: "cloudcampus-api"
+      OIDC_JWKS_URL: "http://keycloak:8080/realms/cloudcampus/protocol/openid-connect/certs"
+      OIDC_TIMEOUT_SECONDS: "2.0"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+volumes:
+  keycloak_data:

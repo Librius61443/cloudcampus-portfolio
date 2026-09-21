@@ -1,0 +1,12 @@
+{
+  "resourceId": "room-204",
+  "name": "Computer Laboratory 204",
+  "type": "computer-lab",
+  "building": "Technology Building",
+  "capacity": 35,
+  "features": [
+    "projector",
+    "accessible"
+  ],
+  "status": "ACTIVE"
+}

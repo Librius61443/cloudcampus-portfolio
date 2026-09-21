@@ -1,0 +1,114 @@
+{
+  "realm": "cloudcampus",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "May use authenticated CloudCampus user operations"
+      },
+      {
+        "name": "RESOURCE_MANAGER",
+        "description": "May create and modify CloudCampus resources"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "cloudcampus-api",
+      "name": "CloudCampus API audience",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true
+    },
+    {
+      "clientId": "cloudcampus-cli",
+      "name": "CloudCampus local and CI token client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "cloudcampus-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "cloudcampus-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "user-alice",
+      "username": "alice",
+      "email": "alice@cloudcampus.invalid",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Student",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_ALICE_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "id": "user-bob",
+      "username": "bob",
+      "email": "bob@cloudcampus.invalid",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Student",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_BOB_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "id": "manager-carol",
+      "username": "carol",
+      "email": "carol@cloudcampus.invalid",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Manager",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KEYCLOAK_CAROL_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "RESOURCE_MANAGER"
+      ]
+    }
+  ]
+}

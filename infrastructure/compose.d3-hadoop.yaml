@@ -1,0 +1,151 @@
+services:
+  hadoop-storage-init:
+    image: apache/hadoop:3.4.2-lean@sha256:27eb85ba5765b79fd0cde5a245579a3c5ab93799016a44dd0c447a13e64cb790
+    user: root
+    command:
+      - sh
+      - -c
+      - >
+        mkdir -p /data/namenode /data/datanode &&
+        chown -R 1000:100 /data/namenode /data/datanode
+    volumes:
+      - hadoop_namenode_data:/data/namenode
+      - hadoop_datanode_data:/data/datanode
+    networks:
+      - cloudcampus
+
+  namenode:
+    image: apache/hadoop:3.4.2-lean@sha256:27eb85ba5765b79fd0cde5a245579a3c5ab93799016a44dd0c447a13e64cb790
+    hostname: namenode
+    command:
+      - hdfs
+      - namenode
+    environment:
+      ENSURE_NAMENODE_DIR: /data/namenode/name/current
+    depends_on:
+      hadoop-storage-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:9870:9870"
+    volumes:
+      - hadoop_namenode_data:/data/namenode
+      - ./hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ../analytics-worker/mapreduce:/opt/cloudcampus/mapreduce:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - hdfs dfs -test -d /
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - cloudcampus
+
+  datanode:
+    image: apache/hadoop:3.4.2-lean@sha256:27eb85ba5765b79fd0cde5a245579a3c5ab93799016a44dd0c447a13e64cb790
+    hostname: datanode
+    ports:
+      - "127.0.0.1:9864:9864"
+    command:
+      - hdfs
+      - datanode
+    environment:
+      WAITFOR: namenode:9000
+    depends_on:
+      hadoop-storage-init:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_healthy
+    volumes:
+      - hadoop_datanode_data:/data/datanode
+      - ./hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - hdfs dfsadmin -report | grep -q "Live datanodes (1)"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - cloudcampus
+
+  resource-manager:
+    image: apache/hadoop:3.4.2-lean@sha256:27eb85ba5765b79fd0cde5a245579a3c5ab93799016a44dd0c447a13e64cb790
+    hostname: resource-manager
+    command:
+      - yarn
+      - resourcemanager
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - ./hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - yarn node -list >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - cloudcampus
+
+  node-manager:
+    image: apache/hadoop:3.4.2-lean@sha256:27eb85ba5765b79fd0cde5a245579a3c5ab93799016a44dd0c447a13e64cb790
+    hostname: node-manager
+    command:
+      - yarn
+      - nodemanager
+    environment:
+      WAITFOR: resource-manager:8032
+    depends_on:
+      resource-manager:
+        condition: service_healthy
+    volumes:
+      - ./hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ./hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - yarn node -list | grep -q RUNNING
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - cloudcampus
+
+  analytics-worker:
+    image: cloudcampus-analytics:local
+    build:
+      context: ../analytics-worker
+    environment:
+      RABBITMQ_URL: "amqp://${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}@rabbitmq:5672/${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
+      HDFS_WEB_URL: "http://namenode:9870"
+      HDFS_TIMEOUT_SECONDS: "5.0"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      namenode:
+        condition: service_healthy
+      datanode:
+        condition: service_healthy
+    networks:
+      - cloudcampus
+
+volumes:
+  hadoop_namenode_data:
+  hadoop_datanode_data:

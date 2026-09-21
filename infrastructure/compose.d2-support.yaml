@@ -1,0 +1,98 @@
+services:
+  access-provider:
+    build:
+      context: ../access-provider
+
+    ports:
+      - "127.0.0.1:8004:8004"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import urllib.request;
+          urllib.request.urlopen(
+            "http://127.0.0.1:8004/health",
+            timeout=2
+          ).close()
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+    networks:
+      - cloudcampus
+
+  rabbitmq:
+    image: rabbitmq:4.3.5-management
+
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+    networks:
+      - cloudcampus
+
+  access-service:
+    profiles:
+      - deliverable-2
+
+    image: cloudcampus-access:local
+
+    build:
+      context: ../access-service
+
+    # TODO(deliverable-2): Remove the temporary profile, supply the Access
+    # Service MongoDB configuration, publish 127.0.0.1:8003, wait for MongoDB
+    # health, and add an HTTP health check. The image default command starts
+    # app.main:app as defined by access-service/Dockerfile.
+
+    networks:
+      - cloudcampus
+
+  access-worker:
+    profiles:
+      - deliverable-2
+
+    image: cloudcampus-access:local
+
+    build:
+      context: ../access-service
+
+    command:
+      - python
+      - -m
+      - app.worker_main
+
+    # TODO(deliverable-2): Remove the temporary profile, supply MongoDB,
+    # RabbitMQ, and Access Provider configuration. Wait for MongoDB, RabbitMQ,
+    # Access Provider, and Reservation Service to become healthy. Reservation
+    # Service declares the topology before this worker starts. Do not publish
+    # an HTTP port.
+
+    networks:
+      - cloudcampus
+
+volumes:
+  rabbitmq_data:

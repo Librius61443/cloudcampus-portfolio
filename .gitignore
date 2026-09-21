@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# IDE and operating system
+.idea/
+.vscode/
+.DS_Store
+
+# Logs and generated files
+*.log
+dist/
+build/
+
+# Local database state
+data/
+mongodb-data/
+
+# Deterministic Deliverable 3 derived datasets
+datasets/d3/large.ndjson
+datasets/d3/large.expected.tsv
+datasets/d3/*.tmp
