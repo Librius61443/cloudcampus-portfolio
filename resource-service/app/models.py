@@ -13,10 +13,13 @@ This module contains no routes, HTTP status decisions, MongoDB calls, or
 environment loading. The internal model inheritance structure is your choice.
 """
 
-from pydantic import BaseModel, Field, StrictInt, ConfigDict, model_validator, StringConstraints
-from typing import Optional, List, Any, Annotated
-from enum import Enum
-class StatusValues(str, Enum):
+from enum import StrEnum
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, model_validator
+
+
+class StatusValues(StrEnum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
 class ResourceCreate(BaseModel):
@@ -28,7 +31,7 @@ class ResourceCreate(BaseModel):
     building: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
 
     capacity: StrictInt = Field(gt=0)
-    features: List[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = []
+    features: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = []
     status: StatusValues
 # ^ data model for resources with the required constraints for each field
 
@@ -40,13 +43,13 @@ class ResourcesResponse(ResourceCreate):
 class ResourceUpdate(BaseModel):
     model_config = ConfigDict(extra = 'forbid', validate_by_name=True)
 
-    name: Optional[Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]] = None
-    resource_type: Optional[Annotated[str, StringConstraints(min_length=1, strip_whitespace=True), Field(alias='type')]] = None
-    building: Optional[Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]] = None
+    name: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)] | None = None
+    resource_type: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True), Field(alias='type')] | None = None
+    building: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)] | None = None
 
-    capacity: Optional[Annotated[StrictInt, Field(gt=0)]] = None
-    features: Optional[List[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]]] = None
-    status: Optional[StatusValues] = None
+    capacity: Annotated[StrictInt, Field(gt=0)] | None = None
+    features: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] | None = None
+    status: StatusValues | None = None
 
     @model_validator(mode='before')
     @classmethod
