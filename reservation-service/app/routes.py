@@ -15,3 +15,115 @@ calls, ID generation, clocks, and workflow sequencing do not belong here.
 
 # TODO(deliverable-3): Remove X-User-Id, require USER, and pass the verified
 # subject to existing service methods. Never use the legacy header as fallback.
+
+"""Reservation Service REST API adapter."""
+
+from datetime import date
+from typing import Annotated
+
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    Header,
+    Path,
+    Query,
+    Request,
+    status,
+)
+
+from .errors import ApplicationErrorResponse
+from .models import (
+    Reservation,
+    ReservationCreate,
+    ReservationStatus,
+)
+
+
+router = APIRouter(
+    prefix="/reservations",
+    tags=["reservations"],
+)
+
+def get_reservation_service(request: Request):
+    return request.app.state.reservation_service
+
+@router.post(
+    "",
+    response_model=Reservation,
+    response_model_by_alias=True,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApplicationErrorResponse,
+        },
+    },
+)
+def create_reservation(
+    reservation: ReservationCreate,
+    user_id: UserIdHeader,
+    service=Depends(get_reservation_service),
+) -> Reservation:
+    return service.create_reservation(
+        user_id=user_id,
+        resource_id=reservation.resource_id,
+        slot=reservation.slot,
+    )
+
+@router.get(
+    "",
+    response_model=list[Reservation],
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+)
+def list_reservations(
+    user_id: UserIdHeader,
+    reservation_status: Annotated[
+        ReservationStatus | None,
+        Query(alias="status"),
+    ] = None,
+    reservation_date: Annotated[
+        date | None,
+        Query(alias="date"),
+    ] = None,
+    service=Depends(get_reservation_service),
+) -> list[Reservation]:
+    return service.list_reservations(
+        user_id=user_id,
+        status=reservation_status,
+        date_filter=reservation_date,
+    )
+
+@router.get(
+    "/{reservationId}",
+    response_model=Reservation,
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+        },
+    },
+)
+def get_reservation(
+    reservation_id: Annotated[
+        str,
+        Path(
+            alias="reservationId",
+            min_length=1,
+            pattern=r".*\S.*",
+        ),
+    ],
+    user_id: UserIdHeader,
+    service=Depends(get_reservation_service),
+) -> Reservation:
+    return service.get_reservation(
+        reservation_id=reservation_id,
+        user_id=user_id,
+    )

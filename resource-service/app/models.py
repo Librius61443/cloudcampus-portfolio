@@ -1,86 +1,80 @@
-"""Resource Service API data and validation models.
+from enum import Enum
+from typing import Annotated, Any, Self
 
-Implement Pydantic models for the Resource status values, creation request,
-complete response, and partial update described in handout Sections 7 and 8.
-Use the documented JSON aliases such as ``resourceId`` and ``type``. Reject
-unknown fields and validate identifiers, text, capacity, features, and status.
-`capacity` must use strict JSON integer validation so booleans, floats, strings,
-and numeric strings are rejected.
-
-Creation requires the complete representation. PATCH fields are optional, but
-the body cannot be empty and cannot contain ``resourceId`` or null values.
-This module contains no routes, HTTP status decisions, MongoDB calls, or
-environment loading. The internal model inheritance structure is your choice.
-"""
-
-from enum import StrEnum
-from typing import Annotated, Any
-
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, model_validator
+from pydantic import ( 
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    model_validator,
+)
 
 
-class StatusValues(StrEnum):
+def validate_non_blank(value: str) -> str:
+    """Reject strings containing only whitespace."""
+    if not value.strip():
+        raise ValueError("value must contain non-whitespace text")
+    return value
+
+
+NonBlankString = Annotated[str, AfterValidator(validate_non_blank)]
+PositiveStrictInt = Annotated[StrictInt, Field(gt=0)]
+
+
+class ResourceStatus(str, Enum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
 
 
 class ResourceCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True)
+    """Request body for POST /resources."""
 
-    resource_id: Annotated[
-        str, StringConstraints(min_length=1, strip_whitespace=True), Field(alias="resourceId")
-    ]
-    name: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
-    resource_type: Annotated[
-        str, StringConstraints(min_length=1, strip_whitespace=True), Field(alias="type")
-    ]
-    building: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
 
-    capacity: StrictInt = Field(gt=0)
-    features: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = []
-    status: StatusValues
-
-
-# ^ data model for resources with the required constraints for each field
+    resource_id: NonBlankString = Field(alias="resourceId")
+    name: NonBlankString
+    type: NonBlankString
+    building: NonBlankString
+    capacity: PositiveStrictInt
+    features: list[NonBlankString]
+    status: ResourceStatus
 
 
-class ResourcesResponse(ResourceCreate):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True)
+class Resource(ResourceCreate):
+    """Complete public Resource representation."""
 
-
-# ^ data model for responses (GET requests for resources), no feild constraints as they're not redefined
+    pass
 
 
 class ResourceUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True)
+    """Request body for PATCH /resources/{resourceId}."""
 
-    name: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)] | None = None
-    resource_type: (
-        Annotated[str, StringConstraints(min_length=1, strip_whitespace=True), Field(alias="type")]
-        | None
-    ) = None
-    building: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)] | None = None
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
 
-    capacity: Annotated[StrictInt, Field(gt=0)] | None = None
-    features: (
-        list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] | None
-    ) = None
-    status: StatusValues | None = None
+    name: NonBlankString | None = None
+    type: NonBlankString | None = None
+    building: NonBlankString | None = None
+    capacity: PositiveStrictInt | None = None
+    features: list[NonBlankString] | None = None
+    status: ResourceStatus | None = None
 
     @model_validator(mode="before")
     @classmethod
-    def validate_patch_constr(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            if not data:
-                raise ValueError("Body format should not be empty")
-            if "resourceId" in data:
-                raise ValueError("resourceId cannot be updated")
+    def validate_patch_body(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
 
-            null_keys = [k for k, v in data.items() if v is None]
-            if null_keys:
-                raise ValueError("Fields should not be null")
+        if not data:
+            raise ValueError("PATCH body must contain at least one supported field")
+
+        if any(value is None for value in data.values()):
+            raise ValueError("PATCH fields cannot be null")
+
         return data
-
-
-# data model for patches, checks for unknown fields, null values, invalid fields and resourceId
-# may modify error logic later

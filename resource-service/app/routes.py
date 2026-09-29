@@ -14,3 +14,149 @@ environment loading do not belong here. ``main.py`` activates this router with
 
 # TODO(deliverable-3): Require RESOURCE_MANAGER for POST and PATCH. Document
 # 401, 403, and 503; keep Resource GET operations public.
+
+"""Resource Service REST API adapter."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, Request, status
+
+from .errors import ApplicationError, ApplicationErrorResponse
+from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
+
+
+router = APIRouter(
+    prefix="/resources",
+    tags=["resources"],
+)
+
+@router.post(
+    "",
+    response_model=Resource,
+    response_model_by_alias=True,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "model": ApplicationErrorResponse,
+            "description": "Resource identifier already exists",
+        },
+    },
+)
+def create_resource(
+    resource: ResourceCreate,
+    repository=Depends(get_repository),
+) -> Resource:
+    try:
+        return repository.create(resource)
+
+    except repository.DuplicateResourceError:
+        raise ApplicationError(
+            status_code=status.HTTP_409_CONFLICT,
+            error="RESOURCE_ID_CONFLICT",
+            message="A resource with this identifier already exists.",
+            details={
+                "resourceId": resource.resource_id,
+            },
+        )
+
+@router.get(
+    "",
+    response_model=list[Resource],
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+)
+def list_resources(
+    resource_type: Annotated[
+        str | None,
+        Query(alias="type"),
+    ] = None,
+    building: str | None = None,
+    resource_status: Annotated[
+        ResourceStatus | None,
+        Query(alias="status"),
+    ] = None,
+    min_capacity: Annotated[
+        int | None,
+        Query(alias="minCapacity", gt=0),
+    ] = None,
+    repository=Depends(get_repository),
+) -> list[Resource]:
+    return repository.list(
+        resource_type=resource_type,
+        building=building,
+        status=resource_status,
+        min_capacity=min_capacity,
+    )
+
+@router.get(
+    "/{resourceId}",
+    response_model=Resource,
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+            "description": "Resource not found",
+        },
+    },
+)
+def get_resource(
+    resource_id: Annotated[
+        str,
+        Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
+    ],
+    repository=Depends(get_repository),
+) -> Resource:
+    resource = repository.get(resource_id)
+
+    if resource is None:
+        raise ApplicationError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            error="RESOURCE_NOT_FOUND",
+            message="The requested resource was not found.",
+            details={
+                "resourceId": resource_id,
+            },
+        )
+
+    return resource
+
+@router.patch(
+    "/{resourceId}",
+    response_model=Resource,
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+            "description": "Resource not found",
+        },
+    },
+)
+def update_resource(
+    updates: ResourceUpdate,
+    resource_id: Annotated[
+        str,
+        Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
+    ],
+    repository=Depends(get_repository),
+) -> Resource:
+    updated_resource = repository.update(
+        resource_id,
+        updates.model_dump(
+            exclude_unset=True,
+            by_alias=True,
+        ),
+    )
+
+    if updated_resource is None:
+        raise ApplicationError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            error="RESOURCE_NOT_FOUND",
+            message="The requested resource was not found.",
+            details={
+                "resourceId": resource_id,
+            },
+        )
+
+    return updated_resource

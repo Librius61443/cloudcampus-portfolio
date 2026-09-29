@@ -17,3 +17,48 @@ Resource Service application code.
 
 # TODO(deliverable-3): Support optional response headers on controlled errors
 # so 401 responses can include WWW-Authenticate: Bearer.
+
+"""Reservation Service application error contract."""
+
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+
+class ApplicationErrorResponse(BaseModel):
+    error: str
+    message: str
+    details: dict[str, Any]
+
+
+class ApplicationError(Exception):
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        error: str,
+        message: str,
+        details: dict[str, Any],
+    ) -> None:
+        super().__init__(message)
+
+        self.status_code = status_code
+        self.error = error
+        self.message = message
+        self.details = details
+
+
+async def application_error_handler(
+    request: Request,
+    exc: ApplicationError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": exc.error,
+            "message": exc.message,
+            "details": exc.details,
+        },
+    )
