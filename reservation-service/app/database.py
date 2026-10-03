@@ -1,11 +1,32 @@
-"""Reservation Service MongoDB connection lifecycle.
+"""Resource Service MongoDB connection lifecycle."""
 
-Receive validated settings, create a timezone-aware PyMongo client, select only
-``reservation_db``, and confirm connectivity during application startup. Return
-objects that allow ``main.py`` to provide the authorized database to the
-repository and close the client during shutdown.
+from pymongo import MongoClient
+from pymongo.database import Database
 
-Do not read Resource Service data, define reservation queries, create
-application indexes, or make HTTP decisions here. Those responsibilities
-belong to ``resource_client.py``, ``repository.py``, and ``routes.py``.
-"""
+from .config import Settings
+
+
+class DatabaseConnection:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._client: MongoClient | None = None
+        self._database: Database | None = None
+
+    def connect(self) -> Database:
+        self._client = MongoClient(
+            self._settings.mongodb_uri,
+            serverSelectionTimeoutMS=5000,
+        )
+        # Force an actual connection attempt now.
+        self._client.admin.command("ping")
+
+        self._database = self._client[self._settings.mongodb_database]
+
+        return self._database
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+
+        self._client = None
+        self._database = None

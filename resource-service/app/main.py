@@ -1,27 +1,41 @@
-"""CloudCampus Resource Service composition root.
+"""CloudCampus Resource Service composition root."""
 
-Preserve ``/health`` while assembling configuration, database lifecycle,
-repository initialization, error handling, and Resource routes. During FastAPI
-startup, validate configuration, open MongoDB, create application indexes, and
-store the repository in ``app.state``. Close the client during shutdown.
-
-FastAPI lifespan is an asynchronous context manager because it participates in
-the ASGI lifecycle. Synchronous PyMongo and ordinary ``def`` route functions
-are permitted; students do not need to make every function async. Code before
-the lifespan ``yield`` runs at startup and cleanup after it runs at shutdown.
-See the Widget example and the starter guide for an unrelated working pattern.
-"""
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+
+from .config import load_settings
+from .database import DatabaseConnection
+from .repository import ResourceRepository
 
 # TODO(deliverable-1): Replace the starter-only application construction with
 # the completed composition described above. Keep app.main:app as the entry
 # point used by Uvicorn, Docker, Compose, and automated assessment.
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    settings = load_settings()
+
+    connection = DatabaseConnection(settings)
+    database = connection.connect()
+
+    repository = ResourceRepository(database)
+    repository.create_indexes()
+
+    app.state.resource_repository = repository
+
+    try:
+        yield
+    finally:
+        connection.close()
+
+
 app = FastAPI(
     title="CloudCampus Resource Service",
-    description="Starter application for the CloudCampus Resource Service.",
-    version="0.0.0-starter",
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 
