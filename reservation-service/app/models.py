@@ -18,11 +18,9 @@ contract and add a separate stored-reservation model containing the internal
 must not appear in D1 responses or OpenAPI.
 """
 
-"""Reservation Service API data and validation models."""
-
 import re
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated, Any
 
 from pydantic import (
@@ -44,7 +42,7 @@ def validate_non_blank(value: str) -> str:
 NonBlankString = Annotated[str, AfterValidator(validate_non_blank)]
 
 
-class ReservationStatus(str, Enum):
+class ReservationStatus(StrEnum):
     CONFIRMED = "CONFIRMED"
     CANCELLED = "CANCELLED"
 
@@ -82,11 +80,11 @@ class ReservationCreate(BaseModel):
         except ValueError as exc:
             raise ValueError("slot contains an invalid date or time") from exc
 
-        return parsed.replace(tzinfo=timezone.utc)
+        return parsed.replace(tzinfo=UTC)
 
     @field_serializer("slot")
     def serialize_slot(self, value: datetime) -> str:
-        return value.astimezone(timezone.utc).strftime(
+        return value.astimezone(UTC).strftime(
             "%Y-%m-%dT%H:00:00Z"
         )
 
@@ -105,12 +103,12 @@ class Reservation(ReservationCreate):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("createdAt must be timezone-aware")
 
-        return value.astimezone(timezone.utc)
+        return value.astimezone(UTC)
 
     @field_serializer("created_at")
     def serialize_created_at(self, value: datetime) -> str:
         return (
-            value.astimezone(timezone.utc)
+            value.astimezone(UTC)
             .isoformat()
             .replace("+00:00", "Z")
         )

@@ -18,8 +18,6 @@ Resource Service application code.
 # TODO(deliverable-3): Support optional response headers on controlled errors
 # so 401 responses can include WWW-Authenticate: Bearer.
 
-"""Reservation Service application error contract."""
-
 from typing import Any
 
 from fastapi import Request

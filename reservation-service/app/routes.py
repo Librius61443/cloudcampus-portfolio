@@ -16,14 +16,11 @@ calls, ID generation, clocks, and workflow sequencing do not belong here.
 # TODO(deliverable-3): Remove X-User-Id, require USER, and pass the verified
 # subject to existing service methods. Never use the legacy header as fallback.
 
-"""Reservation Service REST API adapter."""
-
 from datetime import date
 from typing import Annotated
 
 from fastapi import (
     APIRouter,
-    Body,
     Depends,
     Header,
     Path,
@@ -39,6 +36,10 @@ from .models import (
     ReservationStatus,
 )
 
+UserIdHeader = Annotated[
+    str,
+    Header(alias="X-User-Id", min_length=1, pattern=r".*\S.*"),
+]
 
 router = APIRouter(
     prefix="/reservations",
@@ -68,7 +69,7 @@ def get_reservation_service(request: Request):
 def create_reservation(
     reservation: ReservationCreate,
     user_id: UserIdHeader,
-    service=Depends(get_reservation_service),
+    service=Depends(get_reservation_service),  # noqa: B008
 ) -> Reservation:
     return service.create_reservation(
         user_id=user_id,
@@ -92,7 +93,7 @@ def list_reservations(
         date | None,
         Query(alias="date"),
     ] = None,
-    service=Depends(get_reservation_service),
+    service=Depends(get_reservation_service),  # noqa: B008
 ) -> list[Reservation]:
     return service.list_reservations(
         user_id=user_id,
@@ -121,7 +122,7 @@ def get_reservation(
         ),
     ],
     user_id: UserIdHeader,
-    service=Depends(get_reservation_service),
+    service=Depends(get_reservation_service),  # noqa: B008
 ) -> Reservation:
     return service.get_reservation(
         reservation_id=reservation_id,

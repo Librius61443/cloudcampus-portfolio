@@ -1,7 +1,7 @@
-from enum import Enum
-from typing import Annotated, Any, Self
+from enum import StrEnum
+from typing import Annotated, Any
 
-from pydantic import ( 
+from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
@@ -22,7 +22,7 @@ NonBlankString = Annotated[str, AfterValidator(validate_non_blank)]
 PositiveStrictInt = Annotated[StrictInt, Field(gt=0)]
 
 
-class ResourceStatus(str, Enum):
+class ResourceStatus(StrEnum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
 

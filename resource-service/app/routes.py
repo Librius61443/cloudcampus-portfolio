@@ -15,8 +15,6 @@ environment loading do not belong here. ``main.py`` activates this router with
 # TODO(deliverable-3): Require RESOURCE_MANAGER for POST and PATCH. Document
 # 401, 403, and 503; keep Resource GET operations public.
 
-"""Resource Service REST API adapter."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, status
@@ -24,11 +22,14 @@ from fastapi import APIRouter, Depends, Path, Query, Request, status
 from .errors import ApplicationError, ApplicationErrorResponse
 from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
 
-
 router = APIRouter(
     prefix="/resources",
     tags=["resources"],
 )
+
+
+def get_repository(request: Request):
+    return request.app.state.repository
 
 @router.post(
     "",
@@ -44,7 +45,7 @@ router = APIRouter(
 )
 def create_resource(
     resource: ResourceCreate,
-    repository=Depends(get_repository),
+    repository=Depends(get_repository),  # noqa: B008
 ) -> Resource:
     try:
         return repository.create(resource)
@@ -57,7 +58,7 @@ def create_resource(
             details={
                 "resourceId": resource.resource_id,
             },
-        )
+        ) from None
 
 @router.get(
     "",
@@ -79,7 +80,7 @@ def list_resources(
         int | None,
         Query(alias="minCapacity", gt=0),
     ] = None,
-    repository=Depends(get_repository),
+    repository=Depends(get_repository),  # noqa: B008
 ) -> list[Resource]:
     return repository.list(
         resource_type=resource_type,
@@ -105,7 +106,7 @@ def get_resource(
         str,
         Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
     ],
-    repository=Depends(get_repository),
+    repository=Depends(get_repository),  # noqa: B008
 ) -> Resource:
     resource = repository.get(resource_id)
 
@@ -139,7 +140,7 @@ def update_resource(
         str,
         Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
     ],
-    repository=Depends(get_repository),
+    repository=Depends(get_repository),  # noqa: B008
 ) -> Resource:
     updated_resource = repository.update(
         resource_id,
