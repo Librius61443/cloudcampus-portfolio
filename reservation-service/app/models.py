@@ -68,9 +68,7 @@ class ReservationCreate(BaseModel):
             r"\d{4}-\d{2}-\d{2}T\d{2}:00:00Z",
             value,
         ):
-            raise ValueError(
-                "slot must use YYYY-MM-DDTHH:00:00Z"
-            )
+            raise ValueError("slot must use YYYY-MM-DDTHH:00:00Z")
 
         try:
             parsed = datetime.strptime(
@@ -84,9 +82,7 @@ class ReservationCreate(BaseModel):
 
     @field_serializer("slot")
     def serialize_slot(self, value: datetime) -> str:
-        return value.astimezone(UTC).strftime(
-            "%Y-%m-%dT%H:00:00Z"
-        )
+        return value.astimezone(UTC).strftime("%Y-%m-%dT%H:00:00Z")
 
 
 class Reservation(ReservationCreate):
@@ -107,8 +103,4 @@ class Reservation(ReservationCreate):
 
     @field_serializer("created_at")
     def serialize_created_at(self, value: datetime) -> str:
-        return (
-            value.astimezone(UTC)
-            .isoformat()
-            .replace("+00:00", "Z")
-        )
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")

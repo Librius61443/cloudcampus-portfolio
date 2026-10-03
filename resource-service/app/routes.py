@@ -31,6 +31,7 @@ router = APIRouter(
 def get_repository(request: Request):
     return request.app.state.repository
 
+
 @router.post(
     "",
     response_model=Resource,
@@ -60,6 +61,7 @@ def create_resource(
             },
         ) from None
 
+
 @router.get(
     "",
     response_model=list[Resource],
@@ -88,6 +90,7 @@ def list_resources(
         status=resource_status,
         min_capacity=min_capacity,
     )
+
 
 @router.get(
     "/{resourceId}",
@@ -121,6 +124,7 @@ def get_resource(
         )
 
     return resource
+
 
 @router.patch(
     "/{resourceId}",

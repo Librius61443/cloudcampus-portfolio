@@ -46,8 +46,10 @@ router = APIRouter(
     tags=["reservations"],
 )
 
+
 def get_reservation_service(request: Request):
     return request.app.state.reservation_service
+
 
 @router.post(
     "",
@@ -77,6 +79,7 @@ def create_reservation(
         slot=reservation.slot,
     )
 
+
 @router.get(
     "",
     response_model=list[Reservation],
@@ -100,6 +103,7 @@ def list_reservations(
         status=reservation_status,
         date_filter=reservation_date,
     )
+
 
 @router.get(
     "/{reservationId}",
