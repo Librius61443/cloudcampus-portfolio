@@ -59,3 +59,6 @@ class ReservationService:
             raise ValueError("Reservation not found")
         return reservation
     
+    def list_reservations(self, user_id, status=None, date_filter=None):
+        #Made with code skeleton and guidance from Copilot
+        return self.repository.list_owned(user_id=user_id, status=status, date_filter=date_filter)
