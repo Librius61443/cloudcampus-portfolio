@@ -26,3 +26,28 @@ class ReservationService:
         self.id_factory = id_factory
         self.clock = clock
         self.event_publisher = event_publisher
+
+    def create_reservation(self, user_id, resource_id, slot):
+        #Made with Copilot assistance from unrelated method example
+        if not user_id.strip():
+            raise ValueError("user_id must exist")
+
+        if not resource_id.strip():
+            raise ValueError("resource_id must exist")
+
+        if not self.resource_client.find_resource(resource_id):
+            raise ValueError("Resource does not exist")
+
+        if self.repository.is_slot_occupied(resource_id, slot):
+            raise ValueError("Resource slot is occupied")
+
+        reservation = Reservation(
+            reservation_id = self.id_factory(), #Directly from Copilot
+            resource_id=resource_id,
+            user_id=user_id,
+            slot=slot,
+            status=CONFIRMED
+            created_at=self.clock() #Directly from Copilot
+        )
+
+        return self.repository.create(reservation)
