@@ -17,3 +17,12 @@ decision. After a successful creation or first cancellation, construct the
 corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
+
+class ReservationService:
+    def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
+        #Made with Copilot assistance (originally was just "this.___ = ___", not correct for Python)
+        self.repository = repository
+        self.resource_client = resource_client
+        self.id_factory = id_factory
+        self.clock = clock
+        self.event_publisher = event_publisher
