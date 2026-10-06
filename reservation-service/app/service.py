@@ -18,28 +18,24 @@ corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
+#AI USAGE DISCLOSURE
+#The following class and its functions were implemented with guidance from GitHub Copilot (GPT 5.4-mini) through verbal instructions and code skeletons
+
 class ReservationService:
     def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
-        #Made with Copilot assistance (originally was just "this.___ = ___", not correct for Python)
         self.repository = repository
         self.resource_client = resource_client
         self.id_factory = id_factory
         self.clock = clock
         self.event_publisher = event_publisher
 
+    
     def create_reservation(self, user_id, resource_id, slot):
-        #Made with code skeleton, unrelated method example and guidance from Copilot
-        if not user_id.strip():
-            raise ValueError("user_id must exist")
-
-        if not resource_id.strip():
-            raise ValueError("resource_id must exist")
-
         if not self.resource_client.find_resource(resource_id): 
-            raise ValueError("Resource does not exist")
+            raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
 
         if self.repository.is_slot_occupied(resource_id, slot):
-            raise ValueError("Resource slot is occupied")
+            raise ApplicationError(status_code=409, error=SLOT_UNAVAILABLE, message="Slot unavailable")
 
         reservation = Reservation(
             reservation_id = self.id_factory(), #Directly from Copilot
@@ -50,15 +46,27 @@ class ReservationService:
             created_at=self.clock() #Directly from Copilot
         )
 
-        return self.repository.create(reservation)
+        return self.repository.create(reservation=reservation)
+    
     
     def get_reservation(self, reservation_id, user_id):
-        #Made with code skeleton and guidance from Copilot
-        reservation = self.repository.get_owned(reservation_id, user_id)
+        reservation = self.repository.get_owned(reservation_id=reservation_id, user_id=user_id)
+        
         if not reservation:
-            raise ValueError("Reservation not found")
+            raise ApplicationError(status_code=404, error=RESERVATION_NOT_FOUND, message="Reservation not found")
+        
         return reservation
     
+    
     def list_reservations(self, user_id, status=None, date_filter=None):
-        #Made with code skeleton and guidance from Copilot
         return self.repository.list_owned(user_id=user_id, status=status, date_filter=date_filter)
+
+    
+    def cancel_reservation(self, reservation_id, user_id):
+        cancelled_reservation = self.repository.cancel_confirmed(reservation_id=reservation_id, user_id=user_id)
+        
+        if not cancelled_reservation:
+            # if cancelled_reservation.get_reservation(reservation_id, user_id) != "Reservation not found":
+            raise ApplicationError(status_code=409, error=RESERVATION_ALREADY_CANCELLED, message="Reservation already cancelled")
+        
+        return cancelled_reservation
