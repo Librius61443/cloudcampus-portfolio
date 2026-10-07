@@ -18,3 +18,42 @@ automatic retries in Deliverable 1.
 This module does not import Resource Service code, access ``resource_db``,
 create reservations, or construct FastAPI responses.
 """
+
+#AI USAGE DISCLOSURE
+#The following class and its functions were overall implemented with guidance from GitHub Copilot (GPT 5.4-mini) 
+#through verbal instructions and code skeletons except for lines completely from Copilot, as will be specified below
+
+#Directly from Copilot
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+from enum import StrEnum
+import httpx
+
+NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+#Directly from Copilot
+class ResourceStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+#Directly from Copilot
+class ResourceView(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    resource_id: NonBlankText = Field(alias="resourceId")
+    status: ResourceStatus
+
+class ResourceNotFoundError(Exception):
+    pass
+
+class ResourceUnavailableError(Exception):
+    pass
+
+class ResourceClient:
+    def __init__(self, *, base_url: str, timeout_seconds: float, client_factory=httpx.Client):
+        ...
+
+    def find_resource(self, resource_id: str) -> ResourceView:
+        ...
+
+    def close(self) -> None:
+        ...
