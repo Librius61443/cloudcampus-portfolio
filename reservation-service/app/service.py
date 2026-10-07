@@ -19,8 +19,9 @@ rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
 #AI USAGE DISCLOSURE
-#The following class and its functions were overall implemented with guidance from GitHub Copilot (GPT 5.4-mini) 
-#through verbal instructions and code skeletons except for lines completely from Copilot, as will be specified below
+#The following code was overall implemented with guidance from GitHub Copilot (GPT 5.4-mini)
+#through verbal instructions and code skeletons except for lines/functions/etc.
+#completely from Copilot, as will be specified below.
 
 #Directly from Copilot
 from .errors import ApplicationError
