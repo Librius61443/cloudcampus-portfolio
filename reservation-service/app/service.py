@@ -18,10 +18,13 @@ corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
-import 
-
 #AI USAGE DISCLOSURE
-#The following class and its functions were implemented with guidance from GitHub Copilot (GPT 5.4-mini) through verbal instructions and code skeletons
+#The following class and its functions were overall implemented with guidance from GitHub Copilot (GPT 5.4-mini) 
+#through verbal instructions and code skeletons except for lines completely from Copilot, as will be specified below
+
+#Directly from Copilot
+from .errors import ApplicationError
+from .models import Reservation, ReservationStatus
 
 class ReservationService:
     def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
