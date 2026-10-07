@@ -18,6 +18,8 @@ corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
+import 
+
 #AI USAGE DISCLOSURE
 #The following class and its functions were implemented with guidance from GitHub Copilot (GPT 5.4-mini) through verbal instructions and code skeletons
 
@@ -34,7 +36,7 @@ class ReservationService:
         if not self.resource_client.find_resource(resource_id): 
             raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
 
-        if self.repository.is_slot_occupied(resource_id, slot):
+        if self.repository.is_slot_occupied(resource_id=resource_id, slot=slot):
             raise ApplicationError(status_code=409, error=SLOT_UNAVAILABLE, message="Slot unavailable")
 
         reservation = Reservation(
@@ -42,11 +44,11 @@ class ReservationService:
             resource_id=resource_id,
             user_id=user_id,
             slot=slot,
-            status=CONFIRMED
+            status=CONFIRMED,
             created_at=self.clock() #Directly from Copilot
         )
 
-        return self.repository.create(reservation=reservation)
+        return self.repository.create(reservation)
     
     
     def get_reservation(self, reservation_id, user_id):
@@ -66,7 +68,7 @@ class ReservationService:
         cancelled_reservation = self.repository.cancel_confirmed(reservation_id=reservation_id, user_id=user_id)
         
         if not cancelled_reservation:
-            # if cancelled_reservation.get_reservation(reservation_id, user_id) != "Reservation not found":
+            if cancelled_reservation.get_reservation(reservation_id, user_id) != "Reservation not found":
             raise ApplicationError(status_code=409, error=RESERVATION_ALREADY_CANCELLED, message="Reservation already cancelled")
         
         return cancelled_reservation
