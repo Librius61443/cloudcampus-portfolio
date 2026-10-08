@@ -19,13 +19,12 @@ rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
 #AI USAGE ACKNOWLEDGMENTS
-#The following code was overall implemented with guidance from GitHub Copilot (GPT 5.4-mini)
-#through verbal instructions and code skeletons except for specific lines/functions/etc.
-#directly from Copilot, as will be specified below.
+#The following code is overall directly from GitHub Copilot (GPT 5.4-mini), 
+#but not without verbal instruction and code skeletons.
 
-#Directly from Copilot
 from .errors import ApplicationError
 from .models import Reservation, ReservationStatus
+from .resource_client import ResourceStatus, ResourceNotFoundError, ResourceUnavailableError
 
 class ReservationService:
     def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
@@ -35,21 +34,28 @@ class ReservationService:
         self.clock = clock
         self.event_publisher = event_publisher
 
-    
-    def create_reservation(self, user_id, resource_id, slot):
-        if not self.resource_client.find_resource(resource_id): 
-            raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
 
+    def create_reservation(self, user_id, resource_id, slot):
+        try:
+            resource = self.resource_client.find_resource(resource_id)
+        except ResourceNotFoundError:
+            raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
+        except ResourceUnavailableError:
+            raise ApplicationError(status_code=503, error=RESOURCE_SERVICE_UNAVAILABLE, message="Resource service unavailable")
+
+        if resource.status == ResourceStatus.DISABLED:
+            raise ApplicationError(status_code=409, error=RESOURCE_DISABLED, message="Resource disabled")
+        
         if self.repository.is_slot_occupied(resource_id=resource_id, slot=slot):
             raise ApplicationError(status_code=409, error=SLOT_UNAVAILABLE, message="Slot unavailable")
-
+            
         reservation = Reservation(
-            reservation_id = self.id_factory(), #Directly from Copilot
+            reservation_id = self.id_factory(),
             resource_id=resource_id,
             user_id=user_id,
             slot=slot,
             status=CONFIRMED,
-            created_at=self.clock() #Directly from Copilot
+            created_at=self.clock()
         )
 
         return self.repository.create(reservation)
