@@ -19,13 +19,14 @@ This module does not import Resource Service code, access ``resource_db``,
 create reservations, or construct FastAPI responses.
 """
 
-#AI USAGE DISCLOSURE
+#AI USAGE ACKNOWLEDGEMENTS
 #The following code is overall directly from GitHub Copilot (GPT 5.4-mini), 
-#but not without verbal instruction and code skeletons, as will be specified below.
+#but not without verbal instruction and code skeletons.
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from typing import Annotated
 from enum import StrEnum
+from urllib.parse import quote
 import httpx
 
 NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] #Directly from Copilot
@@ -52,7 +53,32 @@ class ResourceClient:
         self._client = client_factory(base_url=base_url, timeout=timeout_seconds)
 
     def find_resource(self, resource_id: str) -> ResourceView:
-        ...
+        if not resource_id.strip():
+            raise ValueError("Invalid resource_id")
+        
+        encoded_id = quote(resource_id, safe="")
+        
+        try:
+            response = self._client.get(f"/resources/{encoded_id}")
+        except httpx.RequestError as exc:
+            raise ResourceUnavailableError("Resource unavailable") from exc
+        
+        if response.status_code == 404:
+            raise ResourceNotFoundError("Resource not found")
+        
+        if response.status_code != 200:
+            raise ResourceUnavailableError("Resource unavailable")
+        
+        try:
+            resource = ResourceView.model_validate(response.json())
+        except (ValueError, ValidationError) as exc:
+            raise ResourceUnavailableError("Resource unavailable") from exc
+        
+        if resource.resource_id != resource_id:
+            raise ResourceUnavailableError("Resource unavailable")
 
+        return resource
+        
+        
     def close(self) -> None:
         ...

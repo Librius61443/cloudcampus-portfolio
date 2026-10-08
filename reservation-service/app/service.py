@@ -18,10 +18,10 @@ corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
-#AI USAGE DISCLOSURE
+#AI USAGE ACKNOWLEDGMENTS
 #The following code was overall implemented with guidance from GitHub Copilot (GPT 5.4-mini)
-#through verbal instructions and code skeletons except for lines/functions/etc.
-#completely from Copilot, as will be specified below.
+#through verbal instructions and code skeletons except for specific lines/functions/etc.
+#directly from Copilot, as will be specified below.
 
 #Directly from Copilot
 from .errors import ApplicationError
