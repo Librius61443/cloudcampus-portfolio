@@ -45,11 +45,32 @@ services:
     build:
       context: ../resource-service
 
-    # TODO(deliverable-1): Supply MONGODB_URI and MONGODB_DATABASE, publish
-    # 127.0.0.1:8001, wait for MongoDB health, and add a Resource Service
-    # health check. Until this entry is complete, start only MongoDB by naming
-    # it explicitly: docker compose ... up --detach mongodb. The image startup
-    # command belongs in resource-service/Dockerfile.
+    environment:
+      MONGODB_URI: "mongodb://${RESOURCE_DB_USERNAME:?RESOURCE_DB_USERNAME is required}:${RESOURCE_DB_PASSWORD:?RESOURCE_DB_PASSWORD is required}@mongodb:27017/resource_db?authSource=resource_db"
+      MONGODB_DATABASE: "resource_db"
+
+    ports:
+      - "127.0.0.1:8001:8001"
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import urllib.request;
+          urllib.request.urlopen(
+            "http://127.0.0.1:8001/health",
+            timeout=2
+          ).close()
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
     networks:
       - cloudcampus
