@@ -26,6 +26,13 @@ from .errors import ApplicationError
 from .models import Reservation, ReservationStatus
 from .resource_client import ResourceStatus, ResourceNotFoundError, ResourceUnavailableError
 
+RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
+RESOURCE_DISABLED = "RESOURCE_DISABLED"
+RESOURCE_SERVICE_UNAVAILABLE = "RESOURCE_SERVICE_UNAVAILABLE"
+SLOT_UNAVAILABLE = "SLOT_UNAVAILABLE"
+RESERVATION_NOT_FOUND = "RESERVATION_NOT_FOUND"
+RESERVATION_ALREADY_CANCELLED = "RESERVATION_ALREADY_CANCELLED"
+
 class ReservationService:
     def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
         self.repository = repository
@@ -54,7 +61,7 @@ class ReservationService:
             resource_id=resource_id,
             user_id=user_id,
             slot=slot,
-            status=ReservationSatus.CONFIRMED,
+            status=ReservationStatus.CONFIRMED,
             created_at=self.clock()
         )
 
@@ -77,8 +84,8 @@ class ReservationService:
     def cancel_reservation(self, reservation_id, user_id):
         cancelled_reservation = self.repository.cancel_confirmed(reservation_id=reservation_id, user_id=user_id)
         
-        if not cancelled_reservation:
-            if not cancelled_reservation.get_owned(reservation_id, user_id):
+        if cancelled_reservation is None:
+            if self.repository.get_owned(reservation_id=reservation_id, user_id=user_id) is None:
                 raise ApplicationError(status_code=404, error=RESERVATION_NOT_FOUND, message="Reservation not found")
             raise ApplicationError(status_code=409, error=RESERVATION_ALREADY_CANCELLED, message="Reservation already cancelled")
         
