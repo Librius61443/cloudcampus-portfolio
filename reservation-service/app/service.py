@@ -54,7 +54,7 @@ class ReservationService:
             resource_id=resource_id,
             user_id=user_id,
             slot=slot,
-            status=CONFIRMED,
+            status=ReservationSatus.CONFIRMED,
             created_at=self.clock()
         )
 
@@ -78,7 +78,8 @@ class ReservationService:
         cancelled_reservation = self.repository.cancel_confirmed(reservation_id=reservation_id, user_id=user_id)
         
         if not cancelled_reservation:
-            if cancelled_reservation.get_reservation(reservation_id, user_id) != "Reservation not found":
+            if not cancelled_reservation.get_owned(reservation_id, user_id):
+                raise ApplicationError(status_code=404, error=RESERVATION_NOT_FOUND, message="Reservation not found")
             raise ApplicationError(status_code=409, error=RESERVATION_ALREADY_CANCELLED, message="Reservation already cancelled")
         
         return cancelled_reservation
