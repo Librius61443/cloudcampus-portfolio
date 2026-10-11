@@ -394,37 +394,3 @@ docker compose \
 
 Do not use `--volumes` during normal shutdown if you want to preserve database data.
 
-## GitHub Actions
-
-Deliverable 1 uses these required CI jobs:
-
-```text
-quality
-service-tests
-system-tests
-```
-
-The `system-tests` job should validate Compose, start the complete application, wait for healthy containers, run the ten functional tests, print logs on failure, and always clean up its CI containers/volumes.
-
-## Submission Checklist
-
-Before submission:
-
-- both services build and start
-- MongoDB is healthy and persistent
-- each service uses only its own database credentials
-- all ten functional tests pass
-- Ruff passes
-- GitHub Actions passes
-- both OpenAPI files are exported and current
-- README instructions work from a clean checkout
-- final commit is pushed
-
-Create the required tag:
-
-```bash
-git tag deliverable-1
-git push origin deliverable-1
-```
-
-The `deliverable-1` tag must point to the final graded commit.
