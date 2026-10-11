@@ -9,13 +9,21 @@ This version contains two independently deployable FastAPI microservices:
 
 MongoDB runs as a shared container, but each service owns only its own database.
 
-## Team Members & GitHub URL
+## Team and Repository
 
-- Long Vo
-- Neharika Boddakayala
-- Bhagya Vithanage 
+Team members:
 
-URL: https://github.com/ca-yorku-markham/f26-lse-cssd3111-g01.git
+- `Long Vo`
+- `Neharika Boddakayala`
+- `Bhagya Vithanage`
+
+GitHub repository: 
+
+```text
+<https://github.com/ca-yorku-markham/f26-lse-cssd3111-g01.git>
+```
+
+Replace the placeholders above with your actual team information before submission.
 
 ## Architecture
 
@@ -103,60 +111,112 @@ This starts:
 
 MongoDB data is stored in the persistent `mongodb_data` volume.
 
-## Service URLs
+## Accessing and Using the APIs
+
+Start the complete system first:
+
+```bash
+docker compose \
+  --env-file .env \
+  --file infrastructure/compose.yaml \
+  up --build --detach --wait
+```
 
 ### Resource Service
 
-- API: `http://127.0.0.1:8001`
-- Health: `http://127.0.0.1:8001/health`
-- Swagger UI: `http://127.0.0.1:8001/docs`
-- OpenAPI JSON: `http://127.0.0.1:8001/openapi.json`
+Base URL: `http://127.0.0.1:8001`
+
+Health check:
+
+```bash
+curl http://127.0.0.1:8001/health
+```
+
+Create a resource:
+
+```bash
+curl -X POST http://127.0.0.1:8001/resources \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resourceId": "room-204",
+    "name": "Computer Laboratory 204",
+    "type": "computer-lab",
+    "building": "Technology Building",
+    "capacity": 35,
+    "features": ["projector", "accessible"],
+    "status": "ACTIVE"
+  }'
+```
+
+List resources:
+
+```bash
+curl http://127.0.0.1:8001/resources
+```
+
+Example filtered request:
+
+```bash
+curl "http://127.0.0.1:8001/resources?status=ACTIVE&minCapacity=20"
+```
+
+Retrieve one resource:
+
+```bash
+curl http://127.0.0.1:8001/resources/room-204
+```
+
+Update a resource:
+
+```bash
+curl -X PATCH http://127.0.0.1:8001/resources/room-204 \
+  -H "Content-Type: application/json" \
+  -d '{"capacity": 40}'
+```
 
 ### Reservation Service
 
-- API: `http://127.0.0.1:8002`
-- Health: `http://127.0.0.1:8002/health`
-- Swagger UI: `http://127.0.0.1:8002/docs`
-- OpenAPI JSON: `http://127.0.0.1:8002/openapi.json`
-
-## API Endpoints
-
-### Resource Service
-
-```text
-GET    /health
-POST   /resources
-GET    /resources
-GET    /resources/{resourceId}
-PATCH  /resources/{resourceId}
-```
-
-Supported filters:
-
-```text
-type
-building
-status
-minCapacity
-```
-
-### Reservation Service
-
-```text
-GET    /health
-POST   /reservations
-GET    /reservations
-GET    /reservations/{reservationId}
-POST   /reservations/{reservationId}/cancel
-```
+Base URL: `http://127.0.0.1:8002`
 
 All Reservation Service operations except `/health` require the `X-User-Id` header.
 
-Supported filters:
+Health check:
 
-```text
-status
-date
+```bash
+curl http://127.0.0.1:8002/health
+```
+
+Create a reservation:
+
+```bash
+curl -X POST http://127.0.0.1:8002/reservations \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: user-41" \
+  -d '{
+    "resourceId": "room-204",
+    "slot": "2026-10-14T13:00:00Z"
+  }'
+```
+
+List the requesting user's reservations:
+
+```bash
+curl http://127.0.0.1:8002/reservations \
+  -H "X-User-Id: user-41"
+```
+
+Retrieve one reservation:
+
+```bash
+curl http://127.0.0.1:8002/reservations/<reservationId> \
+  -H "X-User-Id: user-41"
+```
+
+Cancel a reservation:
+
+```bash
+curl -X POST http://127.0.0.1:8002/reservations/<reservationId>/cancel \
+  -H "X-User-Id: user-41"
 ```
 
 ## Error Handling
@@ -284,6 +344,24 @@ To apply formatting:
 ```bash
 python -m ruff format .
 ```
+
+## Generated API Documentation
+
+FastAPI generates interactive Swagger documentation and OpenAPI JSON for both services.
+
+With the complete system running, open:
+
+### Resource Service
+
+- Swagger UI: `http://127.0.0.1:8001/docs`
+- OpenAPI JSON: `http://127.0.0.1:8001/openapi.json`
+
+### Reservation Service
+
+- Swagger UI: `http://127.0.0.1:8002/docs`
+- OpenAPI JSON: `http://127.0.0.1:8002/openapi.json`
+
+The Swagger UI can be used to inspect endpoint schemas and send test requests directly from the browser. Reservation Service requests must include `X-User-Id` where required.
 
 ## Export OpenAPI Contracts
 
