@@ -18,6 +18,10 @@ contract and add a separate stored-reservation model containing the internal
 must not appear in D1 responses or OpenAPI.
 """
 
+#AI USAGE ACKNOWLEDGEMENTS
+#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 69 and 110)
+#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+
 import re
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -61,6 +65,13 @@ class ReservationCreate(BaseModel):
     @field_validator("slot", mode="before")
     @classmethod
     def validate_slot(cls, value: Any) -> datetime:
+        if isinstance(value, datetime):
+            # Directly from Copilot: accept stored datetimes from Mongo as well as the public string form, because the original model only handled request payload strings.
+            if value.tzinfo is None or value.utcoffset() is None:
+                return value.replace(tzinfo=UTC)
+
+            return value.astimezone(UTC)
+
         if not isinstance(value, str):
             raise ValueError("slot must be an ISO 8601 UTC string")
 
@@ -96,8 +107,9 @@ class Reservation(ReservationCreate):
     @field_validator("created_at")
     @classmethod
     def validate_created_at(cls, value: datetime) -> datetime:
+        # Directly from Copilot: normalize Mongo-returned datetimes that may be naive UTC so the original read path still validates stored reservations.
         if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("createdAt must be timezone-aware")
+            return value.replace(tzinfo=UTC)
 
         return value.astimezone(UTC)
 
