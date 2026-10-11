@@ -19,9 +19,9 @@ This module does not import Resource Service code, access ``resource_db``,
 create reservations, or construct FastAPI responses.
 """
 
-#AI USAGE ACKNOWLEDGEMENTS
-#The following code is overall directly from GitHub Copilot (GPT 5.4-mini), 
-#but not without verbal instruction and code skeletons.
+# AI USAGE ACKNOWLEDGEMENTS
+# The following code is overall directly from GitHub Copilot (GPT 5.4-mini),
+# but not without verbal instruction and code skeletons.
 
 from enum import StrEnum
 from typing import Annotated
@@ -30,22 +30,29 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] #Directly from Copilot
+NonBlankText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1)
+]  # Directly from Copilot
+
 
 class ResourceStatus(StrEnum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
+
 
 class ResourceView(BaseModel):
     model_config = ConfigDict(extra="ignore")
     resource_id: NonBlankText = Field(alias="resourceId")
     status: ResourceStatus
 
+
 class ResourceNotFoundError(Exception):
     pass
 
+
 class ResourceUnavailableError(Exception):
     pass
+
 
 class ResourceClient:
     def __init__(self, *, base_url: str, timeout_seconds: float, client_factory=httpx.Client):
@@ -56,30 +63,29 @@ class ResourceClient:
     def find_resource(self, resource_id: str) -> ResourceView:
         if not resource_id.strip():
             raise ValueError("Invalid resource_id")
-        
+
         encoded_id = quote(resource_id, safe="")
-        
+
         try:
             response = self._client.get(f"/resources/{encoded_id}")
         except httpx.RequestError as exc:
             raise ResourceUnavailableError("Resource unavailable") from exc
-        
+
         if response.status_code == 404:
             raise ResourceNotFoundError("Resource not found")
-        
+
         if response.status_code != 200:
             raise ResourceUnavailableError("Resource unavailable")
-        
+
         try:
             resource = ResourceView.model_validate(response.json())
         except (ValueError, ValidationError) as exc:
             raise ResourceUnavailableError("Resource unavailable") from exc
-        
+
         if resource.resource_id != resource_id:
             raise ResourceUnavailableError("Resource unavailable")
 
         return resource
-        
-        
+
     def close(self) -> None:
         self._client.close()
