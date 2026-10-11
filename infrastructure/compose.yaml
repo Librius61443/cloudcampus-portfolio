@@ -79,12 +79,41 @@ services:
     build:
       context: ../reservation-service
 
-    # TODO(deliverable-1): Supply MONGODB_URI, MONGODB_DATABASE,
-    # RESOURCE_SERVICE_URL, and
-    # RESOURCE_SERVICE_TIMEOUT_SECONDS, publish 127.0.0.1:8002, wait for
-    # MongoDB and Resource Service health, and add a Reservation Service
-    # health check. The image startup command belongs in
-    # reservation-service/Dockerfile.
+    #AI USAGE ACKNOWLEDGEMENTS
+    #The following code is overall directly based on resource-service\main.py,
+    #along with guidance from GitHub Copilot (GPT 5.4-mini).
+
+    environment:
+      MONGODB_URI: "mongodb://${RESERVATION_DB_USERNAME:?RESERVATION_DB_USERNAME is required}:${RESERVATION_DB_PASSWORD:?RESERVATION_DB_PASSWORD is required}@mongodb:27017/reservation_db?authSource=reservation_db" #Directly from Copilot
+      MONGODB_DATABASE: "reservation_db"
+      RESOURCE_SERVICE_URL: "http://resource-service:8001" #Directly from Copilot
+      RESOURCE_SERVICE_TIMEOUT_SECONDS: "2.0" #Directly from Copilot
+
+    ports:
+      - "127.0.0.1:8002:8002"
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      #Directly from Copilot
+      resource-service:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import urllib.request;
+          urllib.request.urlopen(
+            "http://127.0.0.1:8002/health",
+            timeout=2
+          ).close()
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
     networks:
       - cloudcampus
