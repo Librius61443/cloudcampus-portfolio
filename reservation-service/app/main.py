@@ -21,7 +21,7 @@ healthy. See handout Sections 9 and 10.
 
 #AI USAGE ACKNOWLEDGEMENTS
 #The following code is overall directly based on resource-service\main.py,
-#along with a select few line directly from GitHub Copilot (GPT 5.4-mini).
+#along with guidance from GitHub Copilot (GPT 5.4-mini).
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
