@@ -86,7 +86,7 @@ jobs:
   # failure, and always removes its containers and volumes.
 
   system-tests:
-    name: System Tests
+    name: "[Added to D1] System Tests"
     runs-on: ubuntu-22.04
     needs:
       - quality
