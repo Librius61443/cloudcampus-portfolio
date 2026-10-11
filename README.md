@@ -9,6 +9,14 @@ This version contains two independently deployable FastAPI microservices:
 
 MongoDB runs as a shared container, but each service owns only its own database.
 
+## Team Members & GitHub URL
+
+- Long Vo
+- Neharika Boddakayala
+- Bhagya Vithanage 
+
+URL: https://github.com/ca-yorku-markham/f26-lse-cssd3111-g01.git
+
 ## Architecture
 
 ```text
