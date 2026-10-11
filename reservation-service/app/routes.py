@@ -13,6 +13,10 @@ calls, ID generation, clocks, and workflow sequencing do not belong here.
 ``main.py`` activates the router with ``include_router()``.
 """
 
+#AI USAGE ACKNOWLEDGEMENTS
+#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (at line 167)
+#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+
 # TODO(deliverable-3): Remove X-User-Id, require USER, and pass the verified
 # subject to existing service methods. Never use the legacy header as fallback.
 
@@ -129,6 +133,39 @@ def get_reservation(
     service=Depends(get_reservation_service),  # noqa: B008
 ) -> Reservation:
     return service.get_reservation(
+        reservation_id=reservation_id,
+        user_id=user_id,
+    )
+
+
+@router.post(
+    "/{reservationId}/cancel",
+    response_model=Reservation,
+    response_model_by_alias=True,
+    status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApplicationErrorResponse,
+        },
+    },
+)
+def cancel_reservation(
+    reservation_id: Annotated[
+        str,
+        Path(
+            alias="reservationId",
+            min_length=1,
+            pattern=r".*\S.*",
+        ),
+    ],
+    user_id: UserIdHeader,
+    service=Depends(get_reservation_service),  # noqa: B008
+) -> Reservation:
+    # Directly from Copilot: expose the cancel endpoint that the original D1 contract expects, because the route table was missing it entirely.
+    return service.cancel_reservation(
         reservation_id=reservation_id,
         user_id=user_id,
     )
