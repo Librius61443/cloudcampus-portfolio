@@ -1,5 +1,9 @@
 """Resource Service persistence and query operations."""
 
+#AI USAGE ACKNOWLEDGEMENTS
+#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. at lines 42 and 52)
+#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+
 from typing import Any
 
 from pymongo import ASCENDING, ReturnDocument
@@ -35,12 +39,17 @@ class ResourceRepository:
         )
 
     def create(self, resource: ResourceCreate) -> Resource:
+        # Directly from Copilot: switched away from JSON-mode dumping so Mongo keeps native values for later queries, then normalize the enum field separately because the original JSON-mode dump was not the right storage shape.
         document = resource.model_dump(by_alias=True)
+        document["status"] = document["status"].value
 
         try:
             self._collection.insert_one(document)
         except DuplicateKeyError as exc:
             raise ResourceIdConflictError(resource.resource_id) from exc
+
+        # Directly from Copilot: remove Mongo's generated _id before validating back into the public model, because the original validation rejected the extra field.
+        document.pop("_id", None)
 
         return Resource.model_validate(document)
 
