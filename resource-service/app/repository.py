@@ -1,8 +1,8 @@
 """Resource Service persistence and query operations."""
 
-#AI USAGE ACKNOWLEDGEMENTS
-#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. at lines 42 and 52)
-#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+# AI USAGE ACKNOWLEDGEMENTS
+# The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. at lines 42 and 52)
+# to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 from typing import Any
 

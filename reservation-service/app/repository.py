@@ -22,9 +22,9 @@ and store ``CANCELLED`` with reservation version 2 in the existing conditional
 cancellation update. See handout Sections 6 and 7.
 """
 
-#AI USAGE ACKNOWLEDGEMENTS
-#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 65 and 76)
-#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+# AI USAGE ACKNOWLEDGEMENTS
+# The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 65 and 76)
+# to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 from datetime import UTC, date, datetime, time, timedelta
 

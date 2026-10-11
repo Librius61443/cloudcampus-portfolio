@@ -18,9 +18,9 @@ contract and add a separate stored-reservation model containing the internal
 must not appear in D1 responses or OpenAPI.
 """
 
-#AI USAGE ACKNOWLEDGEMENTS
-#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 69 and 110)
-#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
+# AI USAGE ACKNOWLEDGEMENTS
+# The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 69 and 110)
+# to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 import re
 from datetime import UTC, datetime

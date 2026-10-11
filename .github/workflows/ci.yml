@@ -85,6 +85,50 @@ jobs:
   # healthy containers, runs tests/d1/test_functionality.py, prints logs on
   # failure, and always removes its containers and volumes.
 
+  system-tests:
+    name: "[Added to D1] System Tests"
+    runs-on: ubuntu-22.04
+    needs:
+      - quality
+      - service-tests 
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development dependencies
+        run: python -m pip install --requirement requirements-dev.txt
+
+      - name: Create ephemeral CI configuration
+        run: | 
+          cp .env.example .env
+          docker compose --env-file .env --file infrastructure/compose.yaml config --quiet
+      
+      - name: Start D1 infrastructure
+        run: |
+          docker compose \
+          --env-file .env \
+          --file infrastructure/compose.yaml \
+          up --build --detach --wait --wait-timeout 120
+
+      - name: Run tests
+        run: python -m pytest tests/d1/test_functionality.py
+
+      - name: Failure Compose logs on
+        if: failure()
+        run: docker compose --env-file .env --file infrastructure/compose.yaml logs
+
+      - name: Stop containers and remove CI volumes
+        if: always()
+        run: docker compose --env-file .env --file infrastructure/compose.yaml down --volumes --remove-orphans
+
   # The jobs below validate support supplied for later deliverables. They stay
   # in this semester starter but are not D1 implementation tasks. Do not remove,
   # rename, or complete their later-deliverable TODOs during Deliverable 1.
