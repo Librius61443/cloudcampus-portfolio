@@ -23,11 +23,12 @@ create reservations, or construct FastAPI responses.
 #The following code is overall directly from GitHub Copilot (GPT 5.4-mini), 
 #but not without verbal instruction and code skeletons.
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from typing import Annotated
 from enum import StrEnum
+from typing import Annotated
 from urllib.parse import quote
+
 import httpx
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] #Directly from Copilot
 

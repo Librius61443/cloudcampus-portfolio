@@ -24,7 +24,7 @@ rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 
 from .errors import ApplicationError
 from .models import Reservation, ReservationStatus
-from .resource_client import ResourceStatus, ResourceNotFoundError, ResourceUnavailableError
+from .resource_client import ResourceNotFoundError, ResourceStatus, ResourceUnavailableError
 
 RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
 RESOURCE_DISABLED = "RESOURCE_DISABLED"
@@ -46,9 +46,9 @@ class ReservationService:
         try:
             resource = self.resource_client.find_resource(resource_id)
         except ResourceNotFoundError:
-            raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
+            raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found") from None
         except ResourceUnavailableError:
-            raise ApplicationError(status_code=503, error=RESOURCE_SERVICE_UNAVAILABLE, message="Resource service unavailable")
+            raise ApplicationError(status_code=503, error=RESOURCE_SERVICE_UNAVAILABLE, message="Resource service unavailable") from None
 
         if resource.status == ResourceStatus.DISABLED:
             raise ApplicationError(status_code=409, error=RESOURCE_DISABLED, message="Resource disabled")
