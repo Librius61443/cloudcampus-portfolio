@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 NonBlankText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1)
-]  # Directly from Copilot
+]
 
 
 class ResourceStatus(StrEnum):
