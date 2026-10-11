@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, status
 
 from .errors import ApplicationError, ApplicationErrorResponse
 from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
+from .repository import ResourceIdConflictError
 
 router = APIRouter(
     prefix="/resources",
@@ -51,7 +52,9 @@ def create_resource(
     try:
         return repository.create(resource)
 
-    except repository.DuplicateResourceError:
+    # Directly from Copilot: catch the repository's real duplicate marker so the original create path returns the intended 409 instead of crashing.
+    # except repository.DuplicateResourceError:
+    except ResourceIdConflictError:
         raise ApplicationError(
             status_code=status.HTTP_409_CONFLICT,
             error="RESOURCE_ID_CONFLICT",
