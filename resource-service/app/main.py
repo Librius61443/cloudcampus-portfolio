@@ -7,7 +7,9 @@ from fastapi import FastAPI
 
 from .config import load_settings
 from .database import DatabaseConnection
+from .errors import ApplicationError, application_error_handler
 from .repository import ResourceRepository
+from .routes import router
 
 # TODO(deliverable-1): Replace the starter-only application construction with
 # the completed composition described above. Keep app.main:app as the entry
@@ -24,7 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     repository = ResourceRepository(database)
     repository.create_indexes()
 
-    app.state.resource_repository = repository
+    app.state.repository = repository
 
     try:
         yield
@@ -37,6 +39,13 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+app.add_exception_handler(
+    ApplicationError,
+    application_error_handler,
+)
+
+app.include_router(router)
 
 
 @app.get("/health", tags=["platform"])
