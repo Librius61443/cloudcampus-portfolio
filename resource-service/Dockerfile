@@ -13,11 +13,6 @@ COPY app ./app
 ENV PYTHONDONTWRITEBYTECODE=1 \
   PYTHONUNBUFFERED=1
 
-# TODO(deliverable-1):
-# - Create and select a non-root runtime user.
-# - Document the Resource Service port.
-# - Start Uvicorn on all container interfaces using the assigned port.
-
 RUN useradd --create-home --uid 1001 resourceuser
 USER resourceuser
 
