@@ -11,6 +11,7 @@ from .errors import ApplicationError, application_error_handler
 from .repository import ResourceRepository
 from .routes import router
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = load_settings()

@@ -27,13 +27,10 @@ healthy. See handout Sections 9 and 10.
 #made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 import os
-from datetime import UTC, datetime
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from uuid import uuid4
-
-from .resource_client import ResourceClient
-from .service import ReservationService
 
 from fastapi import FastAPI
 
@@ -41,7 +38,10 @@ from .config import load_settings
 from .database import DatabaseConnection
 from .errors import ApplicationError, application_error_handler
 from .repository import ReservationRepository
+from .resource_client import ResourceClient
 from .routes import router
+from .service import ReservationService
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
