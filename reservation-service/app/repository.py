@@ -22,9 +22,12 @@ and store ``CANCELLED`` with reservation version 2 in the existing conditional
 cancellation update. See handout Sections 6 and 7.
 """
 
-from datetime import date, datetime, time, timedelta
+#AI USAGE ACKNOWLEDGEMENTS
+#The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 65 and 76)
+#to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
 
-# from typing import Any
+from datetime import UTC, date, datetime, time, timedelta
+
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
@@ -59,14 +62,19 @@ class ReservationRepository:
         )
 
     def create(self, reservation: Reservation) -> Reservation:
-        document = reservation.model_dump(by_alias=True)
+        # Directly from Copilot: keep native datetime storage for slot/createdAt so the original occupancy and date filters can compare real datetimes in Mongo.
+        document = reservation.model_dump(by_alias=True, exclude={"slot", "created_at"})
+        document["slot"] = reservation.slot
+        document["createdAt"] = reservation.created_at
+        document["status"] = reservation.status.value
 
         try:
             self._collection.insert_one(document)
         except DuplicateKeyError as exc:
             raise ReservationIdConflictError(reservation.reservation_id) from exc
 
-        return Reservation.model_validate(document)
+        # Directly from Copilot: return the already-validated reservation instead of re-validating Mongo's stored shape, because Mongo emits naive UTC datetimes on reads.
+        return reservation
 
     def get_owned(
         self,
@@ -101,7 +109,7 @@ class ReservationRepository:
             start = datetime.combine(
                 date_filter,
                 time.min,
-                tzinfo=datetime.timezone.utc,
+                tzinfo=UTC,
             )
 
             end = start + timedelta(days=1)
@@ -123,7 +131,11 @@ class ReservationRepository:
     def is_slot_occupied(self, *, resource_id: str, slot: datetime) -> bool:
         return (
             self._collection.count_documents(
-                {"resourceId": resource_id, "slot": slot, "status": ReservationStatus.CONFIRMED},
+                {
+                    "resourceId": resource_id,
+                    "slot": slot,
+                    "status": ReservationStatus.CONFIRMED.value,
+                },
                 limit=1,
             )
             > 0
