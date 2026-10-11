@@ -1,3 +1,5 @@
+from datetime import UTC
+
 import httpx
 
 RESOURCE_URL = "http://127.0.0.1:8001"
@@ -25,9 +27,9 @@ def unique_id(prefix: str) -> str:
 
 def future_slot(hours_from_now: int = 24) -> str:
     """Return an ISO 8601 UTC string for a future slot."""
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    future_time = datetime.now(timezone.utc) + timedelta(hours=hours_from_now)
+    future_time = datetime.now(UTC) + timedelta(hours=hours_from_now)
     return future_time.strftime("%Y-%m-%dT%H:00:00Z")
 
 def create_resource(client, resource_id, status="ACTIVE"):
