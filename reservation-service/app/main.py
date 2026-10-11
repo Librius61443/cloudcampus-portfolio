@@ -19,12 +19,12 @@ Service business workflow. The Access Worker starts only after this service is
 healthy. See handout Sections 9 and 10.
 """
 
-#AI USAGE ACKNOWLEDGEMENTS
-#The following code is overall directly based on resource-service\main.py,
-#along with guidance from GitHub Copilot (GPT 5.4-mini).
+# AI USAGE ACKNOWLEDGEMENTS
+# The following code is overall directly based on resource-service\main.py,
+# along with guidance from GitHub Copilot (GPT 5.4-mini).
 #
-#NOTE: The "Directly from Copilot" lines (e.g. lines 48, 60, etc.) denote changes
-#made by Copilot in a cross-service sweeping fix near the end of implementation.
+# NOTE: The "Directly from Copilot" lines (e.g. lines 48, 60, etc.) denote changes
+# made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 import os
 from collections.abc import AsyncGenerator
@@ -48,9 +48,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = load_settings()
     # Directly from Copilot: read the Compose-provided Resource Service settings here so the original startup path can build the outbound client instead of relying on missing app.state wiring.
     resource_service_url = os.getenv("RESOURCE_SERVICE_URL", "http://resource-service:8001")
-    resource_service_timeout_seconds = float(
-        os.getenv("RESOURCE_SERVICE_TIMEOUT_SECONDS", "2.0")
-    )
+    resource_service_timeout_seconds = float(os.getenv("RESOURCE_SERVICE_TIMEOUT_SECONDS", "2.0"))
 
     connection = DatabaseConnection(settings)
     database = connection.connect()
@@ -79,6 +77,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         resource_client.close()
         connection.close()
 
+
 app = FastAPI(
     title="CloudCampus Reservation Service",
     version="1.0.0",
@@ -92,12 +91,14 @@ app.add_exception_handler(
 
 app.include_router(router)
 
+
 @app.get("/health", tags=["platform"])
 def health() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "reservation-service",
     }
+
 
 # TODO(deliverable-3): Construct one supplied TokenVerifier during lifespan
 # startup while preserving existing D1/D2 dependency composition.

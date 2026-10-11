@@ -22,8 +22,8 @@ rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 # The following code is overall directly from GitHub Copilot (GPT 5.4-mini),
 # but not without verbal instruction and code skeletons.
 #
-#NOTE: The "Directly from Copilot" lines (e.g. lines 54, 63, etc.) denote changes
-#made by Copilot in a cross-service sweeping fix near the end of implementation.
+# NOTE: The "Directly from Copilot" lines (e.g. lines 54, 63, etc.) denote changes
+# made by Copilot in a cross-service sweeping fix near the end of implementation.
 
 from datetime import UTC
 

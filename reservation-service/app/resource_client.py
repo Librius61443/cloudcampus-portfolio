@@ -30,9 +30,7 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-NonBlankText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1)
-]
+NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class ResourceStatus(StrEnum):
