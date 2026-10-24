@@ -90,7 +90,13 @@ services:
     # Access Provider, and Reservation Service to become healthy. Reservation
     # Service declares the topology before this worker starts. Do not publish
     # an HTTP port.
-
+    environment:
+      RABBITMQ_URL: "amqp://${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}@rabbitmq:5672/${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      reservation-service:
+        condition: service_healthy
     networks:
       - cloudcampus
 

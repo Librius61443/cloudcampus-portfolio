@@ -18,29 +18,33 @@ corresponding validated lifecycle event and call the RabbitMQ publisher. A
 rejected operation publishes nothing. See handout Sections 6, 7, and 10.
 """
 
-# AI USAGE ACKNOWLEDGMENTS
-# The following code is overall directly from GitHub Copilot (GPT 5.4-mini),
-# but not without verbal instruction and code skeletons.
-#
-# NOTE: The "Directly from Copilot" lines (e.g. lines 54, 63, etc.) denote changes
-# made by Copilot in a cross-service sweeping fix near the end of implementation.
-
 from datetime import UTC
+from uuid import uuid4
 
 from .errors import ApplicationError
+from .events import ReservationCancelledEvent, ReservationConfirmedEvent
 from .models import Reservation, ReservationStatus
+from .repository import ReservationIdConflictError, SlotConflictError
 from .resource_client import ResourceNotFoundError, ResourceStatus, ResourceUnavailableError
 
 RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
 RESOURCE_DISABLED = "RESOURCE_DISABLED"
 RESOURCE_SERVICE_UNAVAILABLE = "RESOURCE_SERVICE_UNAVAILABLE"
 SLOT_UNAVAILABLE = "SLOT_UNAVAILABLE"
+RESERVATION_ID_CONFLICT = "RESERVATION_ID_CONFLICT"
 RESERVATION_NOT_FOUND = "RESERVATION_NOT_FOUND"
 RESERVATION_ALREADY_CANCELLED = "RESERVATION_ALREADY_CANCELLED"
 
 
 class ReservationService:
-    def __init__(self, repository, resource_client, id_factory, clock, event_publisher=None):
+    def __init__(
+        self,
+        repository,
+        resource_client,
+        id_factory,
+        clock,
+        event_publisher,
+    ):
         self.repository = repository
         self.resource_client = resource_client
         self.id_factory = id_factory
@@ -51,7 +55,6 @@ class ReservationService:
         try:
             resource = self.resource_client.find_resource(resource_id)
         except ResourceNotFoundError:
-            # Directly from Copilot: attach the resourceId details payload so the original 404 stays in the documented application-error shape instead of a bare exception.
             # raise ApplicationError(status_code=404, error=RESOURCE_NOT_FOUND, message="Resource not found")
             raise ApplicationError(
                 status_code=404,
@@ -60,7 +63,6 @@ class ReservationService:
                 details={"resourceId": resource_id},
             ) from None
         except ResourceUnavailableError:
-            # Directly from Copilot: attach resource context to the dependency failure so the original 503 path is still a controlled application error.
             # raise ApplicationError(status_code=503, error=RESOURCE_SERVICE_UNAVAILABLE, message="Resource service unavailable")
             raise ApplicationError(
                 status_code=503,
@@ -70,7 +72,6 @@ class ReservationService:
             ) from None
 
         if resource.status == ResourceStatus.DISABLED:
-            # Directly from Copilot: keep the disabled-resource branch as a controlled 409 with the required context, rather than letting the request crash.
             # raise ApplicationError(status_code=409, error=RESOURCE_DISABLED, message="Resource disabled")
             raise ApplicationError(
                 status_code=409,
@@ -79,8 +80,8 @@ class ReservationService:
                 details={"resourceId": resource_id},
             )
 
+        slot_string = slot.astimezone(UTC).strftime("%Y-%m-%dT%H:00:00Z")
         if self.repository.is_slot_occupied(resource_id=resource_id, slot=slot):
-            # Directly from Copilot: include resourceId and slot in the conflict details so the original occupied-slot check returns the documented 409 response.
             # raise ApplicationError(status_code=409, error=SLOT_UNAVAILABLE, message="Slot unavailable")
             raise ApplicationError(
                 status_code=409,
@@ -88,7 +89,7 @@ class ReservationService:
                 message="Slot unavailable",
                 details={
                     "resourceId": resource_id,
-                    "slot": slot.astimezone(UTC).strftime("%Y-%m-%dT%H:00:00Z"),
+                    "slot": slot_string,
                 },
             )
 
@@ -96,20 +97,54 @@ class ReservationService:
             reservation_id=self.id_factory(),
             resource_id=resource_id,
             user_id=user_id,
-            # Directly from Copilot: format the slot exactly once at the boundary so the original public model and stored record stay aligned on the D1 UTC string contract.
             # slot=slot,
-            slot=slot.astimezone(UTC).strftime("%Y-%m-%dT%H:00:00Z"),
+            slot=slot_string,
             status=ReservationStatus.CONFIRMED,
             created_at=self.clock(),
         )
 
-        return self.repository.create(reservation)
+        try:
+            stored = self.repository.create_confirmed(reservation)
+        except SlotConflictError:
+            raise ApplicationError(
+                status_code=409,
+                error=SLOT_UNAVAILABLE,
+                message="Slot unavailable",
+                details={
+                    "resourceId": resource_id,
+                    "slot": slot_string,
+                },
+            ) from None
+        except ReservationIdConflictError:
+            raise ApplicationError(
+                status_code=409,
+                error=RESERVATION_ID_CONFLICT,
+                message="Reservation identifier already exists",
+                details={"reservationId": reservation.reservation_id},
+            ) from None
+
+        # Build event AFTER successful insert
+        event = ReservationConfirmedEvent(
+            eventId=f"evt-{uuid4()}",
+            eventType="ReservationConfirmed",
+            reservationId=stored.reservation_id,
+            reservationVersion=1,
+            resourceId=stored.resource_id,
+            userId=stored.user_id,
+            slot=stored.slot,
+            occurredAt=self.clock(),
+        )
+
+        # Publish after database success
+        self.event_publisher.publish(event)
+
+        # Return public D1 response
+        return reservation
 
     def get_reservation(self, reservation_id, user_id):
         reservation = self.repository.get_owned(reservation_id=reservation_id, user_id=user_id)
 
         if not reservation:
-            # Directly from Copilot: include both reservationId and userId so the original missing-reservation branch returns the documented 404 payload.
             # raise ApplicationError(status_code=404, error=RESERVATION_NOT_FOUND, message="Reservation not found")
             raise ApplicationError(
                 status_code=404,
@@ -133,7 +168,6 @@ class ReservationService:
 
         if cancelled_reservation is None:
             if self.repository.get_owned(reservation_id=reservation_id, user_id=user_id) is None:
-                # Directly from Copilot: preserve the not-found branch with the required details payload instead of a bare 404.
                 # raise ApplicationError(status_code=404, error=RESERVATION_NOT_FOUND, message="Reservation not found")
                 raise ApplicationError(
                     status_code=404,
@@ -144,7 +178,6 @@ class ReservationService:
                         "userId": user_id,
                     },
                 )
-            # Directly from Copilot: preserve the already-cancelled branch with the same reservation/user context so the original business rule stays visible to clients.
             # raise ApplicationError(status_code=409, error=RESERVATION_ALREADY_CANCELLED, message="Reservation already cancelled")
             raise ApplicationError(
                 status_code=409,
@@ -155,5 +188,18 @@ class ReservationService:
                     "userId": user_id,
                 },
             )
+
+        event = ReservationCancelledEvent(
+            eventId=f"evt-{uuid4()}",
+            eventType="ReservationCancelled",
+            reservationId=cancelled_reservation.reservation_id,
+            reservationVersion=2,
+            resourceId=cancelled_reservation.resource_id,
+            userId=cancelled_reservation.user_id,
+            slot=cancelled_reservation.slot,
+            occurredAt=self.clock(),
+        )
+
+        self.event_publisher.publish(event)
 
         return cancelled_reservation

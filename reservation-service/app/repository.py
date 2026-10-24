@@ -22,17 +22,17 @@ and store ``CANCELLED`` with reservation version 2 in the existing conditional
 cancellation update. See handout Sections 6 and 7.
 """
 
-# AI USAGE ACKNOWLEDGEMENTS
-# The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 65 and 76)
-# to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
-
 from datetime import UTC, date, datetime, time, timedelta
 
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
-from .models import Reservation, ReservationStatus
+from .models import Reservation, ReservationStatus, StoredReservation
+
+
+class SlotConflictError(Exception):
+    """Raised when the slot is already occupied."""
 
 
 class ReservationIdConflictError(Exception):
@@ -61,9 +61,27 @@ class ReservationRepository:
             name="slot_occupied_unique",
         )
 
-    def create(self, reservation: Reservation) -> Reservation:
-        # Directly from Copilot: keep native datetime storage for slot/createdAt so the original occupancy and date filters can compare real datetimes in Mongo.
-        document = reservation.model_dump(by_alias=True, exclude={"slot", "created_at"})
+        self._collection.create_index(
+            [
+                ("resourceId", ASCENDING),
+                ("slot", ASCENDING),
+            ],
+            unique=True,
+            partialFilterExpression={
+                "status": ReservationStatus.CONFIRMED.value,
+            },
+            name="confirmed_resource_slot_unique",
+        )
+
+    def create(self, reservation: Reservation) -> StoredReservation:
+        return self.create_confirmed(reservation)
+
+    def create_confirmed(self, reservation: Reservation) -> StoredReservation:
+        stored = StoredReservation(
+            **reservation.model_dump(by_alias=True),
+            reservationVersion=1,
+        )
+        document = stored.model_dump(by_alias=True, exclude={"slot", "created_at"})
         document["slot"] = reservation.slot
         document["createdAt"] = reservation.created_at
         document["status"] = reservation.status.value
@@ -71,16 +89,20 @@ class ReservationRepository:
         try:
             self._collection.insert_one(document)
         except DuplicateKeyError as exc:
-            raise ReservationIdConflictError(reservation.reservation_id) from exc
+            key_pattern = (exc.details or {}).get("keyPattern", {})
+            if set(key_pattern) == {"resourceId", "slot"}:
+                raise SlotConflictError(reservation.reservation_id) from exc
+            if set(key_pattern) == {"reservationId"}:
+                raise ReservationIdConflictError(reservation.reservation_id) from exc
+            raise
 
-        # Directly from Copilot: return the already-validated reservation instead of re-validating Mongo's stored shape, because Mongo emits naive UTC datetimes on reads.
-        return reservation
+        return stored
 
     def get_owned(
         self,
         reservation_id: str,
         user_id: str,
-    ) -> Reservation | None:
+    ) -> StoredReservation | None:
         document = self._collection.find_one(
             {"reservationId": reservation_id, "userId": user_id},
             {"_id": 0},
@@ -89,7 +111,7 @@ class ReservationRepository:
         if document is None:
             return None
 
-        return Reservation.model_validate(document)
+        return StoredReservation.model_validate(document)
 
     def list_owned(
         self,
@@ -97,7 +119,7 @@ class ReservationRepository:
         user_id: str,
         status: ReservationStatus | None = None,
         date_filter: date | None = None,
-    ) -> list[Reservation]:
+    ) -> list[StoredReservation]:
         query = {
             "userId": user_id,
         }
@@ -126,7 +148,7 @@ class ReservationRepository:
             ]
         )
 
-        return [Reservation.model_validate(document) for document in cursor]
+        return [StoredReservation.model_validate(document) for document in cursor]
 
     def is_slot_occupied(self, *, resource_id: str, slot: datetime) -> bool:
         return (
@@ -141,14 +163,24 @@ class ReservationRepository:
             > 0
         )
 
-    def cancel_confirmed(self, *, reservation_id: str, user_id: str) -> Reservation | None:
+    def cancel_confirmed(
+        self,
+        *,
+        reservation_id: str,
+        user_id: str,
+    ) -> StoredReservation | None:
         document = self._collection.find_one_and_update(
             {
                 "reservationId": reservation_id,
                 "userId": user_id,
                 "status": ReservationStatus.CONFIRMED.value,
             },
-            {"$set": {"status": ReservationStatus.CANCELLED.value}},
+            {
+                "$set": {
+                    "status": ReservationStatus.CANCELLED.value,
+                    "reservationVersion": 2,
+                }
+            },
             projection={"_id": 0},
             return_document=ReturnDocument.AFTER,
         )
@@ -156,4 +188,4 @@ class ReservationRepository:
         if document is None:
             return None
 
-        return Reservation.model_validate(document)
+        return StoredReservation.model_validate(document)

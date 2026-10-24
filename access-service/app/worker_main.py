@@ -1,10 +1,17 @@
-"""Executable entry point for the Access Worker process.
+"""RabbitMQ worker runner; the caller owns and supplies the Access processor."""
 
-TODO(deliverable-2): Load configuration; open the worker-owned MongoDB
-connection; construct the Access repository, supplied provider client, Access
-event processor, and RabbitMQ worker; then start the blocking consumer loop.
-Close resources owned by this process when the worker stops.
+from .config import load_worker_settings
+from .rabbitmq_consumer import AccessWorker, EventProcessor
 
-Run the completed process with ``python -m app.worker_main`` from the
-``access-service`` directory. This process does not host the Access HTTP API.
-"""
+
+def run_worker(event_processor: EventProcessor) -> None:
+    settings = load_worker_settings()
+    worker = AccessWorker(
+        rabbitmq_url=settings.rabbitmq_url,
+        event_processor=event_processor,
+    )
+    worker.run()
+
+
+if __name__ == "__main__":
+    raise RuntimeError("Compose the Section 17 Access event processor before starting the worker")

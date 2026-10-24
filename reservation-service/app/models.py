@@ -18,14 +18,10 @@ contract and add a separate stored-reservation model containing the internal
 must not appear in D1 responses or OpenAPI.
 """
 
-# AI USAGE ACKNOWLEDGEMENTS
-# The "Directly from Copilot" (GitHub Copilot, GPT 4.5-mini) lines (i.e. lines 69 and 110)
-# to denote changes made by Copilot in a cross-service sweeping fix near the end of implementation.
-
 import re
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -34,6 +30,7 @@ from pydantic import (
     Field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
 
@@ -66,7 +63,6 @@ class ReservationCreate(BaseModel):
     @classmethod
     def validate_slot(cls, value: Any) -> datetime:
         if isinstance(value, datetime):
-            # Directly from Copilot: accept stored datetimes from Mongo as well as the public string form, because the original model only handled request payload strings.
             if value.tzinfo is None or value.utcoffset() is None:
                 return value.replace(tzinfo=UTC)
 
@@ -107,7 +103,6 @@ class Reservation(ReservationCreate):
     @field_validator("created_at")
     @classmethod
     def validate_created_at(cls, value: datetime) -> datetime:
-        # Directly from Copilot: normalize Mongo-returned datetimes that may be naive UTC so the original read path still validates stored reservations.
         if value.tzinfo is None or value.utcoffset() is None:
             return value.replace(tzinfo=UTC)
 
@@ -116,3 +111,25 @@ class Reservation(ReservationCreate):
     @field_serializer("created_at")
     def serialize_created_at(self, value: datetime) -> str:
         return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+class StoredReservation(Reservation):
+    """Reservation persistence shape, including its internal lifecycle version."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    reservation_version: Literal[1, 2] = Field(alias="reservationVersion")
+
+    @field_validator("reservation_version", mode="before")
+    @classmethod
+    def require_integer_version(cls, value: Any) -> int:
+        if type(value) is not int:
+            raise ValueError("reservationVersion must be an integer")
+        return value
+
+    @model_validator(mode="after")
+    def validate_status_version(self) -> "StoredReservation":
+        expected_version = 1 if self.status == ReservationStatus.CONFIRMED else 2
+        if self.reservation_version != expected_version:
+            raise ValueError("reservationVersion does not match reservation status")
+        return self

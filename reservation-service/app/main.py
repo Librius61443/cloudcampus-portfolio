@@ -37,6 +37,10 @@ from fastapi import FastAPI
 from .config import load_settings
 from .database import DatabaseConnection
 from .errors import ApplicationError, application_error_handler
+from .rabbitmq import (
+    ReservationEventPublisher,
+    declare_rabbitmq_topology,
+)
 from .repository import ReservationRepository
 from .resource_client import ResourceClient
 from .routes import router
@@ -46,36 +50,41 @@ from .service import ReservationService
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = load_settings()
-    # Directly from Copilot: read the Compose-provided Resource Service settings here so the original startup path can build the outbound client instead of relying on missing app.state wiring.
     resource_service_url = os.getenv("RESOURCE_SERVICE_URL", "http://resource-service:8001")
     resource_service_timeout_seconds = float(os.getenv("RESOURCE_SERVICE_TIMEOUT_SECONDS", "2.0"))
 
     connection = DatabaseConnection(settings)
-    database = connection.connect()
-
-    repository = ReservationRepository(database)
-    repository.create_indexes()
-
-    # Directly from Copilot: publish the repository and composed ReservationService into app.state so the original route dependency can resolve a working service object.
-    app.state.repository = repository
-    resource_client = ResourceClient(
-        base_url=resource_service_url,
-        timeout_seconds=resource_service_timeout_seconds,
-    )
-    app.state.resource_client = resource_client
-    app.state.reservation_service = ReservationService(
-        repository,
-        resource_client,
-        lambda: uuid4().hex,
-        lambda: datetime.now(UTC),
-    )
-
+    resource_client = None
     try:
+        database = connection.connect()
+        reservation_repository = ReservationRepository(database)
+        reservation_repository.create_indexes()
+
+        resource_client = ResourceClient(
+            base_url=resource_service_url,
+            timeout_seconds=resource_service_timeout_seconds,
+        )
+
+        declare_rabbitmq_topology(settings.rabbitmq_url)
+        publisher = ReservationEventPublisher(settings.rabbitmq_url)
+
+        app.state.repository = reservation_repository
+        app.state.resource_client = resource_client
+        app.state.reservation_service = ReservationService(
+            repository=reservation_repository,
+            resource_client=resource_client,
+            id_factory=lambda: uuid4().hex,
+            clock=lambda: datetime.now(UTC),
+            event_publisher=publisher,
+        )
+
         yield
     finally:
-        # Directly from Copilot: close the owned HTTP client before the Mongo connection so the original shutdown path cleans up both resources explicitly.
-        resource_client.close()
-        connection.close()
+        try:
+            if resource_client is not None:
+                resource_client.close()
+        finally:
+            connection.close()
 
 
 app = FastAPI(

@@ -88,6 +88,7 @@ services:
       MONGODB_DATABASE: "reservation_db"
       RESOURCE_SERVICE_URL: "http://resource-service:8001" #Directly from Copilot
       RESOURCE_SERVICE_TIMEOUT_SECONDS: "2.0" #Directly from Copilot
+      RABBITMQ_URL: "amqp://${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}@rabbitmq:5672/${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
 
     ports:
       - "127.0.0.1:8002:8002"
@@ -97,6 +98,8 @@ services:
         condition: service_healthy
       #Directly from Copilot
       resource-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
     healthcheck:
