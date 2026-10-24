@@ -99,8 +99,6 @@ services:
       #Directly from Copilot
       resource-service:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
 
     healthcheck:
       test:
