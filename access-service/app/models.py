@@ -14,3 +14,45 @@ These models describe Access application state. They must not contain MongoDB
 queries, RabbitMQ delivery metadata, provider HTTP logic, or route behavior.
 Lifecycle event wire models remain in ``events.py``.
 """
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
+
+def validate_non_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("value must contain non-whitespace text")
+    return value
+
+NonBlankString = Annotated[str, AfterValidator(validate_non_blank)]
+
+class AccessStatus(StrEnum):
+    PENDING = "PENDING"
+    GRANTED = "GRANTED"
+    REVOKED = "REVOKED"
+
+class AccessRecord(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+    )
+
+    reservation_id: NonBlankString = Field(alias="reservationId")
+    user_id: NonBlankString = Field(alias="userId")
+    resource_id: NonBlankString = Field(alias="resourceId")
+    slot: datetime
+    valid_from: datetime = Field(alias="validFrom")
+    valid_until: datetime = Field(alias="validUntil")
+    status: AccessStatus
+    credential_id: NonBlankString = Field(alias="credentialId")
+    
