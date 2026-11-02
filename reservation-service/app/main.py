@@ -47,6 +47,13 @@ from .routes import router
 from .service import ReservationService
 
 
+class _NoopPublisher:
+    """Used while RABBITMQ_URL is unset; events are dropped."""
+
+    def publish(self, event: object) -> None:
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = load_settings()
@@ -65,8 +72,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             timeout_seconds=resource_service_timeout_seconds,
         )
 
-        declare_rabbitmq_topology(settings.rabbitmq_url)
-        publisher = ReservationEventPublisher(settings.rabbitmq_url)
+        if settings.rabbitmq_url:
+            declare_rabbitmq_topology(settings.rabbitmq_url)
+            publisher = ReservationEventPublisher(settings.rabbitmq_url)
+        else:
+            publisher = _NoopPublisher()
 
         app.state.repository = reservation_repository
         app.state.resource_client = resource_client
