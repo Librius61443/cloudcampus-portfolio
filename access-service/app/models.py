@@ -54,5 +54,11 @@ class AccessRecord(BaseModel):
     valid_from: datetime = Field(alias="validFrom")
     valid_until: datetime = Field(alias="validUntil")
     status: AccessStatus
-    credential_id: NonBlankString = Field(alias="credentialId")
+    credential_id: NonBlankString | None = Field(
+        default=None,
+        alias="credentialId",
+    )
+    reservation_version: Literal[1, 2] = Field(alias="reservationVersion")
+
+    
     
