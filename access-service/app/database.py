@@ -11,3 +11,30 @@ Resource or Reservation databases, or make HTTP and RabbitMQ decisions here.
 Those responsibilities belong to the repository and the relevant runtime
 composition root.
 """
+
+from pymongo import MongoClient
+from pymongo.database import Database
+
+from .config import ServiceSettings, WorkerSettings
+
+
+class AccessDatabase:
+    def __init__(self, client: MongoClient, database: Database):
+        self.client = client
+        self.database = database
+
+    @classmethod
+    def connect(cls, settings: ServiceSettings | WorkerSettings):
+        client = MongoClient(settings.mongodb_uri, tz_aware=True)
+
+        try:
+            client.admin.command("ping")
+            database = client[settings.mongodb_database]
+            return cls(client, database)
+
+        except Exception:
+            client.close()
+            raise
+
+    def close(self) -> None:
+        self.client.close()
