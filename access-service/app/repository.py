@@ -15,7 +15,6 @@ Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
 
-from .models import AccessRecord
     
 class AccessRepository:
     def __init__(self, database):

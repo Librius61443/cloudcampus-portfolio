@@ -14,7 +14,7 @@ connections, declare RabbitMQ topology, or start either runtime process.
 
 import os
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import urlparse, urlsplit
 
 ACCESS_DATABASE = "access_db"
 
@@ -56,6 +56,7 @@ def load_service_settings() -> ServiceSettings:
 
 
 def load_worker_settings() -> WorkerSettings:
+    uri, database = load_mongodb_settings()
     provider_url = required_env("ACCESS_PROVIDER_URL")
     rabbitmq_url = os.getenv("RABBITMQ_URL")
     if not rabbitmq_url:
@@ -74,6 +75,8 @@ def load_worker_settings() -> WorkerSettings:
         _ = parsed.port
     except ValueError as error:
         raise ValueError("RABBITMQ_URL must contain a valid port") from error
+
+    timeout = float(required_env("ACCESS_PROVIDER_TIMEOUT_SECONDS"))
 
     return WorkerSettings(
         mongodb_uri=uri,

@@ -13,7 +13,9 @@ composition root.
 """
 from pymongo import MongoClient
 from pymongo.database import Database
+
 from .config import ServiceSettings, WorkerSettings
+
 
 class AccessDatabase:
     def __init__(self, client: MongoClient, database: Database):

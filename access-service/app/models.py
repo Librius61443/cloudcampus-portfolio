@@ -15,13 +15,23 @@ queries, RabbitMQ delivery metadata, provider HTTP logic, or route behavior.
 Lifecycle event wire models remain in ``events.py``.
 """
 
-from datetime import datetime, timedelta, timezone
-from enum import Enum
-from typing import Annotated
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, field_validator, model_validator, field_serializer
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from typing import Annotated, Self
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-class AccessStatus(str, Enum):
+class AccessStatus(StrEnum):
     PENDING = "PENDING"
     GRANTED = "GRANTED"
     REVOKED = "REVOKED"

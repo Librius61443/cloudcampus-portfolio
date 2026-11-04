@@ -10,12 +10,14 @@ Keep this HTTP entry point separate from ``app.worker_main``. Uvicorn runs
 ``python -m app.worker_main``.
 """
 
-from fastapi import FastAPI
 from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
 from .config import load_service_settings
 from .database import AccessDatabase
-from .repository import AccessRepository
 from .errors import AccessApplicationError, access_application_error_handler
+from .repository import AccessRepository
 from .routes import router
 
 # TODO(deliverable-2): Replace the health-only application construction with

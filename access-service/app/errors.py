@@ -16,9 +16,11 @@ this module defines how controlled application failures become HTTP responses.
 # so 401 responses can include WWW-Authenticate: Bearer.
 
 from typing import Any
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
 
 class AccessApplicationError(Exception):
     def __init__(self, status_code: int, error: str, message: str, details: dict[str, Any]):
