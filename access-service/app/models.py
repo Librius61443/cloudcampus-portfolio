@@ -15,9 +15,10 @@ queries, RabbitMQ delivery metadata, provider HTTP logic, or route behavior.
 Lifecycle event wire models remain in ``events.py``.
 """
 
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -28,6 +29,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+_SLOT_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:00:00Z\Z")
 
 def validate_non_blank(value: str) -> str:
     if not value.strip():
@@ -60,5 +63,53 @@ class AccessRecord(BaseModel):
     )
     reservation_version: Literal[1, 2] = Field(alias="reservationVersion")
 
+    @field_validator("slot", mode="before")
+    @classmethod
+    def parse_slot(cls, value: object) -> datetime:
+        if isinstance(value, str):
+            if not _SLOT_PATTERN.fullmatch(value):
+                raise ValueError("slot must use YYYY-MM-DDTHH:00:00Z")
+            try:
+                return datetime.strptime(value, "%Y-%m-%dT%H:00:00Z").replace(tzinfo=UTC)
+            except ValueError as error:
+                raise ValueError("slot contains an invalid date or time") from error
+        if not isinstance(value, datetime):
+            raise ValueError("slot must be a UTC one-hour slot")
+        return value
+
+    @field_validator("slot")
+    @classmethod
+    def validate_slot(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("slot must be timezone-aware")
+        value = value.astimezone(UTC)
+        if value.minute or value.second or value.microsecond:
+            raise ValueError("slot must begin on a UTC hour")
+        return value
     
+    @field_validator("valid_from", "valid_until")
+    @classmethod
+    def normalize_datetime(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("datetime must be timezone-aware")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def validate_one_hour_window(self) -> Self:
+        if self.valid_until != self.valid_from + timedelta(hours=1):
+            raise ValueError("validUntil must be exactly one hour after validFrom")
+        return self
     
+    @field_validator("reservation_version", mode="before")
+    @classmethod
+    def require_integer_version(cls, value: Any) -> int:
+        if type(value) is not int:
+            raise ValueError("reservationVersion must be an integer")
+        return value
+
+    @model_validator(mode="after")
+    def validate_status_version(self) -> "StoredReservation":
+        expected_version = 1 if self.status == ReservationStatus.CONFIRMED else 2
+        if self.reservation_version != expected_version:
+            raise ValueError("reservationVersion does not match reservation status")
+        return self
