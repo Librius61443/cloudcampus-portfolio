@@ -18,3 +18,47 @@ do not belong here. ``main.py`` activates this router with
 
 # TODO(deliverable-3): Remove X-User-Id, require USER, and query by the verified
 # subject while preserving concealed 404 ACCESS_NOT_FOUND behavior.
+
+from typing import Annotated
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from .errors import AccessApplicationError
+from .models import AccessRecord
+from .repository import AccessRepository
+from .dependencies import get_repository
+
+
+router = APIRouter(prefix="/access", tags=["access"])
+
+@router.get(
+    "/{reservationId}",
+    response_model=AccessRecord,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+        },
+    },
+)
+
+def get_access(
+    reservationId: str,
+    user_id: Annotated[
+        str,
+        Header(alias="X-User-Id", min_length=1),
+    ],
+    repository: AccessRepository=Depends(get_repository),
+):
+    user_id = user_id.strip()
+    if not user_id:
+        raise HTTPException(status_code=422, detail="Invalid X-User-Id")
+
+    record = repository.get_by_reservation_and_owner(reservationId, user_id,)
+
+    if record is None:
+        raise AccessApplicationError(
+            status_code=404,
+            error="ACCESS_NOT_FOUND",
+            message="The requested access record doesn't exist.",
+            details={"reservationId": reservationId},
+        )
+
+    return record

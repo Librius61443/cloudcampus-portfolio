@@ -14,3 +14,12 @@ boundary. Do not read environment files, create unrelated clients, call the
 Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
+
+from .models import AccessRecord
+    
+class AccessRepository:
+    def __init__(self, database):
+        self.collection = database["access_records"]
+
+    def create_indexes(self):
+        self.collection.create_index([("reservationId", 1)], unique=True, name="reservation_id_unique")

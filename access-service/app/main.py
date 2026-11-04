@@ -11,17 +11,44 @@ Keep this HTTP entry point separate from ``app.worker_main``. Uvicorn runs
 """
 
 from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from .config import load_service_settings
+from .database import AccessDatabase
+from .repository import AccessRepository
+from .errors import AccessApplicationError, access_application_error_handler
+from .routes import router
 
 # TODO(deliverable-2): Replace the health-only application construction with
 # the completed Access Service composition described above. Keep app.main:app
 # as the entry point used by Uvicorn, Docker, and Compose.
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = load_service_settings()
+    database = AccessDatabase.connect(settings)
+    repository = AccessRepository(database.database)
+
+    try:
+        repository.create_indexes()
+        app.state.access_database = database
+        app.state.access_repository = repository
+        yield
+
+    finally:
+        database.close()
+
 app = FastAPI(
     title="CloudCampus Access Service",
     description="Starter application for the CloudCampus Access Service.",
     version="0.0.0-starter",
+    lifespan=lifespan,
 )
 
+app.add_exception_handler(
+    AccessApplicationError, 
+    access_application_error_handler)
+    
+app.include_router(router)
 
 @app.get("/health", tags=["platform"])
 def health() -> dict[str, str]:
