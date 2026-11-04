@@ -15,10 +15,12 @@ Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
 
-    
+
 class AccessRepository:
     def __init__(self, database):
         self.collection = database["access_records"]
 
     def create_indexes(self):
-        self.collection.create_index([("reservationId", 1)], unique=True, name="reservation_id_unique")
+        self.collection.create_index(
+            [("reservationId", 1)], unique=True, name="reservation_id_unique"
+        )

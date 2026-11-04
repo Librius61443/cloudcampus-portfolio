@@ -11,6 +11,7 @@ Resource or Reservation databases, or make HTTP and RabbitMQ decisions here.
 Those responsibilities belong to the repository and the relevant runtime
 composition root.
 """
+
 from pymongo import MongoClient
 from pymongo.database import Database
 

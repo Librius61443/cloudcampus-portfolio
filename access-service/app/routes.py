@@ -30,29 +30,30 @@ from .repository import AccessRepository
 
 router = APIRouter(prefix="/access", tags=["access"])
 
+
 @router.get(
     "/{reservationId}",
     response_model=AccessRecord,
     responses={
-        status.HTTP_404_NOT_FOUND: {
-            "model": AccessApplicationError
-        },
+        status.HTTP_404_NOT_FOUND: {"model": AccessApplicationError},
     },
 )
-
 def get_access(
     reservationId: str,
     user_id: Annotated[
         str,
         Header(alias="X-User-Id", min_length=1),
-    ]
+    ],
 ):
     user_id = user_id.strip()
     if not user_id:
         raise HTTPException(status_code=422, detail="Invalid X-User-Id")
-        
-    repository: AccessRepository=Depends(get_repository)
-    record = repository.gset_by_reservation_and_owner(reservationId, user_id,)
+
+    repository: AccessRepository = Depends(get_repository)
+    record = repository.gset_by_reservation_and_owner(
+        reservationId,
+        user_id,
+    )
 
     if record is None:
         raise AccessApplicationError(

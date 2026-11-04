@@ -24,6 +24,7 @@ from .routes import router
 # the completed Access Service composition described above. Keep app.main:app
 # as the entry point used by Uvicorn, Docker, and Compose.
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = load_service_settings()
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI):
     finally:
         database.close()
 
+
 app = FastAPI(
     title="CloudCampus Access Service",
     description="Starter application for the CloudCampus Access Service.",
@@ -46,11 +48,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_exception_handler(
-    AccessApplicationError, 
-    access_application_error_handler)
-    
+app.add_exception_handler(AccessApplicationError, access_application_error_handler)
+
 app.include_router(router)
+
 
 @app.get("/health", tags=["platform"])
 def health() -> dict[str, str]:

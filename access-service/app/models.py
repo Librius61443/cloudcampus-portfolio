@@ -31,10 +31,13 @@ from pydantic import (
 )
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class AccessStatus(StrEnum):
     PENDING = "PENDING"
     GRANTED = "GRANTED"
     REVOKED = "REVOKED"
+
 
 class AccessRecord(BaseModel):
     model_config = ConfigDict(
@@ -58,7 +61,7 @@ class AccessRecord(BaseModel):
     def normalize_utc(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("datetime must be timezone-aware")
-        return value.astimezone(UTC)    
+        return value.astimezone(UTC)
 
     @model_validator(mode="after")
     def validate_access_record(self) -> Self:

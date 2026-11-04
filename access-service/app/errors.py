@@ -29,10 +29,12 @@ class AccessApplicationError(Exception):
         self.message = message
         self.details = details
 
+
 class ApplicationErrorResponse(BaseModel):
     error: str
     message: str
     details: dict[str, Any]
+
 
 async def access_application_error_handler(request: Request, exc: AccessApplicationError):
     response = ApplicationErrorResponse(
