@@ -14,3 +14,32 @@ this module defines how controlled application failures become HTTP responses.
 
 # TODO(deliverable-3): Support optional response headers on controlled errors
 # so 401 responses can include WWW-Authenticate: Bearer.
+
+from typing import Any
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+class AccessApplicationError(Exception):
+    def __init__(self, status_code: int, error: str, message: str, details: dict[str, Any]):
+        self.status_code = status_code
+        self.error = error
+        self.message = message
+        self.details = details
+
+class ApplicationErrorResponse(BaseModel):
+    error: str
+    message: str
+    details: dict[str, Any]
+
+async def access_application_error_handler(request: Request, exc: AccessApplicationError):
+    response = ApplicationErrorResponse(
+        error=exc.error,
+        message=exc.message,
+        details=exc.details,
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=response.model_dump(),
+    )

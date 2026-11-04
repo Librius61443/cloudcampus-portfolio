@@ -16,13 +16,47 @@ import os
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+ACCESS_DATABASE = "access_db"
+
+@dataclass(frozen=True)
+class ServiceSettings:
+    mongodb_uri: str
+    mongodb_database: str
 
 @dataclass(frozen=True)
 class WorkerSettings:
+    mongodb_uri: str
+    mongodb_database: str
     rabbitmq_url: str
+    access_provider_url: str
+    access_provider_timeout_seconds: float
+
+def required_env(name: str) -> str:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise ValueError(f"{name} is required")
+    return value.strip()
+
+def validate_url(name: str, value: str, schemes: set[str]) -> str:
+    parsed = urlparse(value)
+    if (parsed.scheme not in schemes or not parsed.hostname):
+        raise ValueError(f"{name} is invalid")
+    return value
+
+def load_mongodb_settings() -> tuple[str, str]:
+    uri = validate_url("MONGODB_URI", required_env("MONGODB_URI"), {"mongodb", "mongodb+srv"},)
+    database = required_env("MONGODB_DATABASE")
+    if database != ACCESS_DATABASE:
+        raise ValueError("MONGODB_DATABASE must be access_db")
+    return uri, database
+
+def load_service_settings() -> ServiceSettings:
+    uri, database = load_mongodb_settings()
+    return ServiceSettings(mongodb_uri=uri, mongodb_database=database,)
 
 
 def load_worker_settings() -> WorkerSettings:
+    provider_url = required_env("ACCESS_PROVIDER_URL")
     rabbitmq_url = os.getenv("RABBITMQ_URL")
     if not rabbitmq_url:
         raise ValueError("RABBITMQ_URL is required")
@@ -41,4 +75,10 @@ def load_worker_settings() -> WorkerSettings:
     except ValueError as error:
         raise ValueError("RABBITMQ_URL must contain a valid port") from error
 
-    return WorkerSettings(rabbitmq_url=rabbitmq_url)
+    return WorkerSettings(
+        mongodb_uri=uri,
+        mongodb_database=database,
+        rabbitmq_url=rabbitmq_url,
+        access_provider_url=provider_url,
+        access_provider_timeout_seconds=timeout
+    )
