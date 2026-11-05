@@ -27,7 +27,7 @@ class AccessRepository:
     def __init__(self, database: Database) -> None:
         self.collection = database["access_records"]
 
-    def create_indexes(self):
+    def create_indexes(self) -> None:
         self.collection.create_index(
-            [("reservationId", 1)], unique=True, name="reservation_id_unique"
+            [("reservationId", ASCENDING)], unique=True, name="reservation_id_unique"
         )
