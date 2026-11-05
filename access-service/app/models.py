@@ -18,13 +18,14 @@ Lifecycle event wire models remain in ``events.py``.
 import re
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
+    StrictInt,
     field_serializer,
     field_validator,
     model_validator,
@@ -44,6 +45,7 @@ class AccessStatus(StrEnum):
     GRANTED = "GRANTED"
     REVOKED = "REVOKED"
 
+
 class AccessRecord(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -61,7 +63,7 @@ class AccessRecord(BaseModel):
         default=None,
         alias="credentialId",
     )
-    reservation_version: Literal[1, 2] = Field(alias="reservationVersion")
+    reservation_version: StrictInt = Field(alias="reservationVersion")
 
     @field_validator("slot", mode="before")
     @classmethod
@@ -86,7 +88,7 @@ class AccessRecord(BaseModel):
         if value.minute or value.second or value.microsecond:
             raise ValueError("slot must begin on a UTC hour")
         return value
-    
+
     @field_validator("valid_from", "valid_until")
     @classmethod
     def normalize_datetime(cls, value: datetime) -> datetime:
@@ -95,21 +97,30 @@ class AccessRecord(BaseModel):
         return value.astimezone(UTC)
 
     @model_validator(mode="after")
-    def validate_one_hour_window(self) -> Self:
+    def validate_access_record(self) -> Self:
         if self.valid_until != self.valid_from + timedelta(hours=1):
             raise ValueError("validUntil must be exactly one hour after validFrom")
-        return self
-    
-    @field_validator("reservation_version", mode="before")
-    @classmethod
-    def require_integer_version(cls, value: Any) -> int:
-        if type(value) is not int:
-            raise ValueError("reservationVersion must be an integer")
-        return value
 
-    @model_validator(mode="after")
-    def validate_status_version(self) -> "StoredReservation":
-        expected_version = 1 if self.status == ReservationStatus.CONFIRMED else 2
-        if self.reservation_version != expected_version:
-            raise ValueError("reservationVersion does not match reservation status")
+        if self.status == AccessStatus.PENDING:
+            if self.reservation_version != 1:
+                raise ValueError("PENDING requires reservationVersion 1")
+
+            if self.credential_id is not None:
+                raise ValueError("PENDING must have a null credentialId")
+
+        elif self.status == AccessStatus.GRANTED:
+            if self.reservation_version != 1:
+                raise ValueError("GRANTED requires reservationVersion 1")
+
+            if self.credential_id is None:
+                raise ValueError("GRANTED requires a credentialId")
+
+        elif self.status == AccessStatus.REVOKED:
+            if self.reservation_version != 2:
+                raise ValueError("REVOKED requires reservationVersion 2")
+
         return self
+
+    @field_serializer("valid_from", "valid_until")
+    def serialize_datetime(self, value: datetime) -> str:
+        return value.isoformat().replace("+00:00", "Z")
