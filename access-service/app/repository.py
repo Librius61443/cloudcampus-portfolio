@@ -31,3 +31,18 @@ class AccessRepository:
         self.collection.create_index(
             [("reservationId", ASCENDING)], unique=True, name="reservation_id_unique"
         )
+    
+    def get_owned(
+        self,
+        reservation_id: str,
+        user_id: str,
+    ) -> StoredReservation | None:
+        document = self.collection.find_one(
+            {"reservationId": reservation_id, "userId": user_id},
+            {"_id": 0},
+        )
+
+        if document is None:
+            return None
+
+        return AccessRecord.model_validate(document)
