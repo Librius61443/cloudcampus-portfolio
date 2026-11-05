@@ -23,6 +23,11 @@ from pymongo.errors import DuplicateKeyError
 
 from .models import AccessRecord, AccessStatus
 
+
+class ReservationIdConflictError(Exception):
+    """Raised when reservationId already exists."""
+
+
 class AccessRepository:
     def __init__(self, database: Database) -> None:
         self.collection = database["access_records"]
@@ -36,7 +41,7 @@ class AccessRepository:
         self,
         reservation_id: str,
         user_id: str,
-    ) -> StoredReservation | None:
+    ) -> AccessRecord | None:
         document = self.collection.find_one(
             {"reservationId": reservation_id, "userId": user_id},
             {"_id": 0},
@@ -46,3 +51,22 @@ class AccessRepository:
             return None
 
         return AccessRecord.model_validate(document)
+    
+    def create(self, access: AccessRecord) -> AccessRecord:
+        stored =  AccessRecord(
+            **access.model_dump(by_alias=True),
+        )
+
+        document = stored.model_dump(by_alias=True)
+        document["slot"] = access.slot
+        document["status"] = access.status.value
+
+        try:
+            self.collection.insert_one(document)
+        except DuplicateKeyError as exc:
+            key_pattern = (exc.details or {}).get("keyPattern", {})
+            if set(key_pattern) == {"reservationId"}:
+                raise ReservationIdConflictError(access.reservation_id) from exc
+            raise
+
+        return stored
