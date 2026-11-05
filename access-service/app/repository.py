@@ -15,9 +15,16 @@ Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
 
+from typing import Any
+
+from pymongo import ASCENDING, ReturnDocument
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
+
+from .models import AccessRecord, AccessStatus
 
 class AccessRepository:
-    def __init__(self, database):
+    def __init__(self, database: Database) -> None:
         self.collection = database["access_records"]
 
     def create_indexes(self):
