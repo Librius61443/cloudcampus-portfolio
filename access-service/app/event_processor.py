@@ -16,3 +16,20 @@ Access Service and not another operating-system process. It must not send
 RabbitMQ acknowledgements, receive delivery tags, declare topology, query
 MongoDB directly, define HTTP routes, or call the provider's test controls.
 """
+
+from .events import ReservationCancelledEvent, ReservationConfirmedEvent, ReservationLifecycleEvent
+from .provider_client import AccessProviderClient, CredentialGenerationRequest
+from .repository import AccessRepository
+
+
+class AccessEventProcessor:
+
+    def __init__(
+        self,
+        repository: AccessRepository,
+        provider_client: AccessProviderClient,
+    ) -> None:
+        self.repository = repository
+        self.provider_client = provider_client
+
+    
