@@ -24,7 +24,7 @@ from pymongo.errors import DuplicateKeyError
 from .models import AccessRecord, AccessStatus
 
 
-class ReservationIdConflictError(Exception):
+class AccessReservationIdConflictError(Exception):
     """Raised when reservationId already exists."""
 
 
@@ -66,7 +66,40 @@ class AccessRepository:
         except DuplicateKeyError as exc:
             key_pattern = (exc.details or {}).get("keyPattern", {})
             if set(key_pattern) == {"reservationId"}:
-                raise ReservationIdConflictError(access.reservation_id) from exc
+                raise AccessReservationIdConflictError(access.reservation_id) from exc
             raise
 
         return stored
+
+    def revoke(
+        self,
+        *,
+        reservation_id: str,
+        user_id: str,
+    ) -> AccessRecord | None:
+        document = self.collection.find_one_and_update(
+            {
+                "reservationId": reservation_id,
+                "userId": user_id,
+                "status": {
+                    "$in": [
+                        AccessStatus.PENDING.value,
+                        AccessStatus.GRANTED.value,
+                    ],
+                }, # Directly from Copilot
+                "reservationVersion": 1,
+            },
+            {
+                "$set": {
+                    "status": AccessStatus.REVOKED.value,
+                    "reservationVersion": 2,
+                }
+            },
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+
+        if document is None:
+            return None
+
+        return AccessRecord.model_validate(document) # Directly from Copilot
