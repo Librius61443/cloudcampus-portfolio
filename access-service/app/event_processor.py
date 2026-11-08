@@ -84,3 +84,19 @@ class AccessEventProcessor:
             request=request,
         )
 
+    def _process_cancellation(
+        self, 
+        event: ReservationCancelledEvent,
+    ) -> None:
+        existing = self.repository.get_owned(event.reservation_id, event.user_id)
+
+        if existing is None:
+            return
+        
+        if existing.status == AccessStatus.REVOKED:
+            return
+
+        self.repository.revoke(
+            reservation_id=event.reservation_id, 
+            user_id=event.user_id,
+        )
