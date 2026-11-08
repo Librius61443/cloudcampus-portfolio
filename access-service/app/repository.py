@@ -103,3 +103,36 @@ class AccessRepository:
             return None
 
         return AccessRecord.model_validate(document)
+    
+    def grant(
+        self,
+        *,
+        reservation_id: str,
+        user_id: str,
+        credential_id: str,
+    ) -> AccessRecord | None:
+        document = self.collection.find_one_and_update(
+            {
+                "reservationId": reservation_id,
+                "userId": user_id,
+                "status": {
+                    "$in": [
+                        AccessStatus.PENDING.value,
+                    ],
+                }, 
+                "reservationVersion": 1,
+            },
+            {
+                "$set": {
+                    "status": AccessStatus.GRANTED.value,
+                    "credentialId": credential_id,
+                }
+            },
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+
+        if document is None:
+            return None
+
+        return AccessRecord.model_validate(document)
