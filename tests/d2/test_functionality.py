@@ -21,3 +21,52 @@ Required functions:
     test_duplicate_cancellation_is_idempotent
     test_unknown_access_returns_not_found
 """
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import httpx2
+
+from tests.d2.support import (
+    pause_access_provider,
+    publish_reservation_event,
+    release_access_provider,
+    send_concurrent_reservation_requests,
+    wait_for_access_status,
+)
+
+def test_concurrent_booking_has_one_winner() -> None:
+    resource_id = unique_id("test_concurrent_booking_has_one_winner")
+    
+    with httpx2.Client(
+        base_url=RESOURCE_URL,
+        timeout=TIMEOUT,
+    ) as client:
+        request_data = {
+            "resourceId": resource_id,
+            "type": "CLASSROOM",
+            "building": "Main",
+            "capacity": 30,
+            "status": "ACTIVE",
+            "name": "Test Classroom",
+            "features:" [],
+        }
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+        response = client.post("/resources", json=request_data)
+    
+    assert response.status_code == 201
+
+    slot = future_slot()
+
+    responses = send_concurrent_reservation_requests(
+        resource_id=resource_id,
+        slot=slot,
+        user_ids=[
+            "test_concurrent_booking_user_1",
+            "test_concurrent_booking_user_2",
+        ],
+    )
+
+    statuses = [responses.status_code for response in responses]
