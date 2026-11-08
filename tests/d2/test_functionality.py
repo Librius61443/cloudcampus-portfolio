@@ -38,6 +38,7 @@ from tests.d2.support import (
 from tests.d1.test_functionality import (
     create_resource,
     future_slot,
+    reservation_client,
     resource_client,
     unique_id,
 )
@@ -77,3 +78,46 @@ def test_concurrent_booking_has_one_winner() -> None:
 
     assert statuses.count(201) == 1
     assert statuses.count(409) == 1
+
+def test_confirmation_event_eventually_grants_access() -> None:
+    resource_id = unique_id("test_confirmation_event_eventually_grants_access")
+    user_id = "test_confirmation_event_user"
+    slot = future_slot()
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+
+    reservation_data = {
+        "resourceId": resource_id,
+        "slot": slot,
+    }
+
+    with reservation_client() as client:
+        response = client.post(
+            "/reservations",
+            json=reservation_data,
+            headers={"X-User-Id": user_id},
+        )
+    
+    assert response.status_code == 201
+    reservation_id = response.json()["reservationId"]
+
+    access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="GRANTED",
+    )
+
+    expected_valid_until = (
+        datetime.strptime(slot, "%Y-%m-%dT%H:00:00Z") + timedelta(hours=1)
+    ).strftime("%Y-%m-%dT%H:00:00Z")
+
+    assert access_record["reservationId"] == reservation_id
+    assert access_record["userId"] == user_id
+    assert access_record["resourceId"] == resource_id
+    assert access_record["slot"] == slot
+    assert access_record["validFrom"] == slot
+    assert access_record["validUntil"] == expected_valid_until
+    assert access_record["status"] == "GRANTED"
+    assert isinstance(access_record["credentialId"], str)
+    assert access_record["credentialId"].strip()
