@@ -35,6 +35,13 @@ from tests.d2.support import (
     wait_for_access_status,
 )
 
+from tests.d1.test_functionality import (
+    create_resource,
+    future_slot,
+    resource_client,
+    unique_id,
+)
+
 def test_concurrent_booking_has_one_winner() -> None:
     resource_id = unique_id("test_concurrent_booking_has_one_winner")
     
@@ -49,15 +56,12 @@ def test_concurrent_booking_has_one_winner() -> None:
             "capacity": 30,
             "status": "ACTIVE",
             "name": "Test Classroom",
-            "features:" [],
+            "features": [],
         }
 
     with resource_client() as client:
         create_resource(client, resource_id)
-        response = client.post("/resources", json=request_data)
     
-    assert response.status_code == 201
-
     slot = future_slot()
 
     responses = send_concurrent_reservation_requests(
@@ -69,4 +73,7 @@ def test_concurrent_booking_has_one_winner() -> None:
         ],
     )
 
-    statuses = [responses.status_code for response in responses]
+    statuses = [response.status_code for response in responses]
+
+    assert statuses.count(201) == 1
+    assert statuses.count(409) == 1
