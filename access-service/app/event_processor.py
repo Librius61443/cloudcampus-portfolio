@@ -23,7 +23,6 @@ from .repository import AccessRepository
 
 
 class AccessEventProcessor:
-
     def __init__(
         self,
         repository: AccessRepository,
@@ -32,4 +31,13 @@ class AccessEventProcessor:
         self.repository = repository
         self.provider_client = provider_client
 
-    
+    def process(self, event: ReservationLifecycleEvent) -> None:
+        if isinstance(event, ReservationConfirmedEvent):
+            self._process_confirmation(event)
+            return
+        
+        if isinstance(event, ReservationCancelledEvent):
+            self._process_cancellation(event)
+            return
+        
+        raise TypeError("Unsupported reservation event")
