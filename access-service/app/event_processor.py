@@ -20,6 +20,8 @@ MongoDB directly, define HTTP routes, or call the provider's test controls.
 from .events import ReservationCancelledEvent, ReservationConfirmedEvent, ReservationLifecycleEvent
 from .provider_client import AccessProviderClient, CredentialGenerationRequest
 from .repository import AccessRepository
+from .models import AccessRecord, AccessStatus
+from datetime import timedelta
 
 
 class AccessEventProcessor:
@@ -41,3 +43,44 @@ class AccessEventProcessor:
             return
         
         raise TypeError("Unsupported reservation event")
+
+    def _process_confirmation(
+        self, 
+        event: ReservationConfirmedEvent,
+    ) -> None:
+        existing = self.repository.get_owned(event.reservation_id, event.user_id)
+
+        if existing is None:
+            pending = AccessRecord(
+                reservation_id=event.reservation_id,
+                user_id=event.user_id,
+                resource_id=event.resource_id,
+                slot=event.slot,
+                valid_from=event.slot,
+                valid_until=event.slot + timedelta(hours=1),
+                status=AccessStatus.PENDING,
+                reservation_version=1,
+            )
+            self.repository.create(pending)
+            existing=pending
+        
+        if existing.status == AccessStatus.GRANTED:
+            return
+        
+        if existing.status == AccessStatus.REVOKED:
+            return
+
+        request = CredentialGenerationRequest(
+            reservation_id=event.reservation_id,
+            user_id=event.user_id,
+            resource_id=event.resource_id,
+            slot=event.slot,
+            valid_from=event.slot,
+            valid_until=event.slot + timedelta(hours=1),
+        )
+
+        result = self.provider_client.generate_credential(
+            idempotency_key=event.event_id,
+            request=request,
+        )
+

@@ -86,7 +86,7 @@ class AccessRepository:
                         AccessStatus.PENDING.value,
                         AccessStatus.GRANTED.value,
                     ],
-                }, # Directly from Copilot
+                }, 
                 "reservationVersion": 1,
             },
             {
@@ -102,4 +102,4 @@ class AccessRepository:
         if document is None:
             return None
 
-        return AccessRecord.model_validate(document) # Directly from Copilot
+        return AccessRecord.model_validate(document)
