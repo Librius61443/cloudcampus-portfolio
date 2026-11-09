@@ -55,6 +55,9 @@ jobs:
           - service_name: Reservation Service
             service_directory: reservation-service
             test_files: tests/test_health.py
+          - service_name: Access Service
+            service_directory: access-service
+            test_files: tests/test_health.py
 
     steps:
       - name: Check out repository
@@ -79,18 +82,12 @@ jobs:
         working-directory: ${{ matrix.service_directory }}
         run: python -m pytest ${{ matrix.test_files }}
 
-  # TODO(deliverable-1): Author the system-tests job described in Handout
-  # Section 14. It depends on quality and service-tests, creates .env from
-  # .env.example, validates and starts infrastructure/compose.yaml, waits for
-  # healthy containers, runs tests/d1/test_functionality.py, prints logs on
-  # failure, and always removes its containers and volumes.
-
   system-tests:
-    name: "[Added to D1] System Tests"
+    name: "[D1] System Tests"
     runs-on: ubuntu-22.04
     needs:
       - quality
-      - service-tests 
+      - service-tests
 
     steps:
       - name: Check out repository
@@ -107,10 +104,10 @@ jobs:
         run: python -m pip install --requirement requirements-dev.txt
 
       - name: Create ephemeral CI configuration
-        run: | 
+        run: |
           cp .env.example .env
           docker compose --env-file .env --file infrastructure/compose.yaml config --quiet
-      
+
       - name: Start D1 infrastructure
         run: |
           docker compose \
@@ -129,16 +126,13 @@ jobs:
         if: always()
         run: docker compose --env-file .env --file infrastructure/compose.yaml down --volumes --remove-orphans
 
-  # The jobs below validate support supplied for later deliverables. They stay
-  # in this semester starter but are not D1 implementation tasks. Do not remove,
-  # rename, or complete their later-deliverable TODOs during Deliverable 1.
-
   messaging-integration:
-    name: "[D2 support] Messaging integration"
+    name: "[D2] Messaging integration"
     runs-on: ubuntu-22.04
     needs:
       - quality
       - service-tests
+      - system-tests
 
     steps:
       - name: Check out repository
@@ -157,25 +151,15 @@ jobs:
       - name: Create ephemeral CI configuration
         run: cp .env.example .env
 
-      - name: Start supplied D2 infrastructure
+      - name: Start complete D2 infrastructure
         run: >
           ./scripts/d2/compose.sh
+          --file infrastructure/compose.d2-concurrency.yaml
           up --build --detach --wait
-          mongodb rabbitmq access-provider
 
-      - name: Validate supplied Access Provider
-        run: >
-          curl --fail --silent --show-error
-          http://127.0.0.1:8004/health
+      - name: Run D2 tests
+        run: python -m pytest tests/d2/test_functionality.py
 
-      # TODO(deliverable-2): After completing the application Compose entries,
-      # add Access Service to the service-tests matrix, add system-tests to
-      # this job's needs list, replace the support-only startup above with the
-      # command below, and run tests/d2/test_functionality.py.
-      #
-      # ./scripts/d2/compose.sh \
-      #   --file infrastructure/compose.d2-concurrency.yaml \
-      #   up --build --detach --wait
       - name: Print D2 container logs on failure
         if: failure()
         run: ./scripts/d2/compose.sh logs --no-color
