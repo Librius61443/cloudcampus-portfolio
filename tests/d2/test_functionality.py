@@ -198,3 +198,49 @@ def test_released_provider_eventually_grants_access() -> None:
 
     finally:
         release_access_provider()
+
+def test_cancellation_eventually_revokes_access() -> None:
+    resource_id = unique_id("test_cancellation_eventually_revokes_access")
+    user_id = "test_cancellation_user"
+    slot = future_slot()
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+
+    reservation_data = {
+        "resourceId": resource_id,
+        "slot": slot,
+    }
+
+    with reservation_client() as client:
+        response = client.post(
+            "/reservations",
+            json=reservation_data,
+            headers={"X-User-Id": user_id},
+        )
+    
+    assert response.status_code == 201
+    reservation_id = response.json()["reservationId"]
+
+    access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="GRANTED",
+    )
+
+    with reservation_client() as client:
+        response = client.post(
+            f"/reservations/{reservation_id}/cancel",
+            headers={"X-User-Id": user_id},
+        )
+
+    assert response.status_code == 200
+
+    access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="REVOKED",
+    )
+
+    assert access_record["status"] == "REVOKED"
+    
