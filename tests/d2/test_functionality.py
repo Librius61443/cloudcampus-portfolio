@@ -299,3 +299,136 @@ def test_access_hides_another_users_record() -> None:
 
     assert response.status_code == 404
     assert response.json()["error"] == "ACCESS_NOT_FOUND"
+
+def test_duplicate_confirmation_is_idempotent() -> None:
+    resource_id = unique_id("test_duplicate_confirmation_is_idempotent")
+    user_id = "test_duplicate_confirmation_user"
+    slot = future_slot()
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+
+    reservation_data = {
+        "resourceId": resource_id,
+        "slot": slot,
+    }
+
+    with reservation_client() as client:
+        response = client.post(
+            "/reservations",
+            json=reservation_data,
+            headers={"X-User-Id": user_id},
+        )
+
+    assert response.status_code == 201
+    reservation_id = response.json()["reservationId"]
+
+    first_access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="GRANTED",
+    )
+
+    event = {
+        "eventId": f"evt-{uuid4()}",
+        "eventType": "ReservationConfirmed",
+        "reservationId": reservation_id,
+        "reservationVersion": 1,
+        "resourceId": resource_id,
+        "userId": user_id,
+        "slot": slot,
+        "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+    }
+
+    publish_reservation_event(event)
+    publish_reservation_event(event)
+
+    second_access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="GRANTED",
+    )
+
+    assert second_access_record["credentialId"] == first_access_record["credentialId"]
+
+def test_duplicate_cancellation_is_idempotent() -> None:
+    resource_id = unique_id("test_duplicate_cancellation_is_idempotent")
+    user_id = "test_duplicate_cancellation_user"
+    slot = future_slot()
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+
+    reservation_data = {
+        "resourceId": resource_id,
+        "slot": slot,
+    }
+
+    with reservation_client() as client:
+        response = client.post(
+            "/reservations",
+            json=reservation_data,
+            headers={"X-User-Id": user_id},
+        )
+
+    assert response.status_code == 201
+    reservation_id = response.json()["reservationId"]
+
+    wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="GRANTED",
+    )
+
+    with reservation_client() as client:
+        response = client.post(
+            f"/reservations/{reservation_id}/cancel",
+            headers={"X-User-Id": user_id},
+        )
+
+    assert response.status_code == 200
+
+    access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="REVOKED",
+    )
+
+    event = {
+        "eventId": f"evt-{uuid4()}",
+        "eventType": "ReservationCancelled",
+        "reservationId": reservation_id,
+        "reservationVersion": 2,
+        "resourceId": resource_id,
+        "userId": user_id,
+        "slot": slot,
+        "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+    }
+
+    publish_reservation_event(event)
+    publish_reservation_event(event)
+
+    second_access_record = wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id,
+        expected_status="REVOKED",
+    )
+
+    assert access_record["status"] == "REVOKED"
+    assert second_access_record["status"] == "REVOKED"
+
+def test_unknown_access_returns_not_found() -> None:
+    reservation_id = unique_id("test_unknown_access_returns_not_found")
+
+    with httpx2.Client(
+        base_url="http://127.0.0.1:8003",
+        timeout=TIMEOUT,
+    ) as client:
+        response = client.get(
+            f"/access/{reservation_id}",
+            headers={"X-User-Id": "unknown_access_user"},
+        )
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "ACCESS_NOT_FOUND"
+    
