@@ -36,6 +36,7 @@ from tests.d2.support import (
 )
 
 from tests.d1.test_functionality import (
+    TIMEOUT,
     create_resource,
     future_slot,
     reservation_client,
@@ -256,3 +257,45 @@ def test_access_requires_user_header() -> None:
         )
     
     assert response.status_code == 422
+
+def test_access_hides_another_users_record() -> None:
+    resource_id = unique_id("test_access_hides_another_users_record")
+    user_id_1 = "reservation_owner"
+    user_id_2 = "unauthorized_requester"
+    slot = future_slot()
+
+    with resource_client() as client:
+        create_resource(client, resource_id)
+
+    reservation_data = {
+        "resourceId": resource_id,
+        "slot": slot,
+    }
+
+    with reservation_client() as client:
+        response = client.post(
+            "/reservations",
+            json=reservation_data,
+            headers={"X-User-Id": user_id_1},
+        )
+    
+    assert response.status_code == 201
+    reservation_id = response.json()["reservationId"]
+
+    wait_for_access_status(
+        reservation_id=reservation_id,
+        user_id=user_id_1,
+        expected_status="GRANTED",
+    )
+    
+    with httpx2.Client(
+        base_url="http://127.0.0.1:8003",
+        timeout=TIMEOUT,
+    ) as client:
+        response = client.get(
+            f"/access/{reservation_id}",
+            headers={"X-User-Id": user_id_2},
+        )
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "ACCESS_NOT_FOUND"
