@@ -23,7 +23,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, status
 
-from .errors import AccessApplicationError
+from .errors import AccessApplicationError, ApplicationErrorResponse
 from .models import AccessRecord
 from .repository import AccessRepository
 
@@ -39,7 +39,7 @@ def get_repository(request: Request) -> AccessRepository:
     "/{reservationId}",
     response_model=AccessRecord,
     responses={
-        status.HTTP_404_NOT_FOUND: {"model": AccessApplicationError},
+        status.HTTP_404_NOT_FOUND: {"model": ApplicationErrorResponse},
     },
 )
 def get_access(
@@ -48,9 +48,9 @@ def get_access(
         str,
         Header(alias="X-User-Id", min_length=1),
     ],
+    repository: AccessRepository = Depends(get_repository),
 ):
-    # Directly from Copilot: inject the lifespan-owned repository and call its existing owner-scoped lookup; the original code assigned Depends directly and called a nonexistent method.
-    repository: AccessRepository = Depends(get_repository)
+    # Directly from Copilot: declare dependency injection in the route signature and use the concrete error response model so FastAPI can build the route while preserving the owner-scoped lookup.
     record = repository.get_owned(
         reservationId,
         user_id,

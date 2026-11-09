@@ -47,21 +47,8 @@ from tests.d1.test_functionality import (
 
 def test_concurrent_booking_has_one_winner() -> None:
     resource_id = unique_id("test_concurrent_booking_has_one_winner")
-    
-    with httpx.Client(
-        base_url=RESOURCE_URL,
-        timeout=TIMEOUT,
-    ) as client:
-        request_data = {
-            "resourceId": resource_id,
-            "type": "CLASSROOM",
-            "building": "Main",
-            "capacity": 30,
-            "status": "ACTIVE",
-            "name": "Test Classroom",
-            "features": [],
-        }
 
+    # Directly from Copilot: remove the original unused client block that referenced undefined RESOURCE_URL; resource creation is performed by the shared D1 helper below.
     with resource_client() as client:
         create_resource(client, resource_id)
     

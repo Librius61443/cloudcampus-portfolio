@@ -79,13 +79,15 @@ class AccessEventProcessor:
         if existing.status == AccessStatus.REVOKED:
             return
 
-        request = CredentialGenerationRequest(
-            reservation_id=event.reservation_id,
-            user_id=event.user_id,
-            resource_id=event.resource_id,
-            slot=event.slot,
-            valid_from=event.slot,
-            valid_until=event.slot + timedelta(hours=1),
+        # Directly from Copilot: construct the provider request with its published camel-case aliases because the original snake-case keywords were rejected by the strict provider model.
+        request = CredentialGenerationRequest.model_validate(
+            {
+                "reservationId": event.reservation_id,
+                "userId": event.user_id,
+                "resourceId": event.resource_id,
+                "validFrom": event.slot,
+                "validUntil": event.slot + timedelta(hours=1),
+            }
         )
 
         result = self.provider_client.generate_credential(
