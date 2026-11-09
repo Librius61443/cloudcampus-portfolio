@@ -243,4 +243,16 @@ def test_cancellation_eventually_revokes_access() -> None:
     )
 
     assert access_record["status"] == "REVOKED"
+
+def test_access_requires_user_header() -> None:
+    reservation_id = unique_id("test_access_requires_user_header")
+
+    with httpx2.Client(
+        base_url="http://127.0.0.1:8003",
+        timeout=TIMEOUT,
+    ) as client:
+        response = client.get(
+            f"/access/{reservation_id}",
+        )
     
+    assert response.status_code == 422
