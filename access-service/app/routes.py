@@ -21,14 +21,18 @@ do not belong here. ``main.py`` activates this router with
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Request, status
 
-from .dependencies import get_repository
 from .errors import AccessApplicationError
 from .models import AccessRecord
 from .repository import AccessRepository
 
 router = APIRouter(prefix="/access", tags=["access"])
+
+
+def get_repository(request: Request) -> AccessRepository:
+    # Directly from Copilot: keep the repository dependency in the handout-defined routes module instead of adding an unrelated dependencies.py file.
+    return request.app.state.access_repository
 
 
 @router.get(
