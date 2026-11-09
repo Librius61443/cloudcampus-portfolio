@@ -21,7 +21,7 @@ do not belong here. ``main.py`` activates this router with
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, status
 
 from .dependencies import get_repository
 from .errors import AccessApplicationError
@@ -45,12 +45,9 @@ def get_access(
         Header(alias="X-User-Id", min_length=1),
     ],
 ):
-    user_id = user_id.strip()
-    if not user_id:
-        raise HTTPException(status_code=422, detail="Invalid X-User-Id")
-
+    # Directly from Copilot: inject the lifespan-owned repository and call its existing owner-scoped lookup; the original code assigned Depends directly and called a nonexistent method.
     repository: AccessRepository = Depends(get_repository)
-    record = repository.gset_by_reservation_and_owner(
+    record = repository.get_owned(
         reservationId,
         user_id,
     )

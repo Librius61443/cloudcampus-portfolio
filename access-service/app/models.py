@@ -124,3 +124,8 @@ class AccessRecord(BaseModel):
     @field_serializer("valid_from", "valid_until")
     def serialize_datetime(self, value: datetime) -> str:
         return value.isoformat().replace("+00:00", "Z")
+
+    # Directly from Copilot: serialize slot with the published UTC-hour format so HTTP responses match the D2 wire contract instead of exposing Python's +00:00 representation.
+    @field_serializer("slot")
+    def serialize_slot(self, value: datetime) -> str:
+        return value.strftime("%Y-%m-%dT%H:00:00Z")

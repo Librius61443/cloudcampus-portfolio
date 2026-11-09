@@ -34,10 +34,11 @@ The Access HTTP Service uses `app/main.py` as a separate entry point. Its
 supplied health-only application and test run before Access persistence or
 routes are implemented.
 
+<!-- Directly from Copilot: document the completed Compose wiring instead of describing the D2 services as temporary placeholders. -->
 The supplied Dockerfile and pinned requirements support both runtime roles.
-`infrastructure/compose.d2-support.yaml` contains temporarily profiled
-`access-service` and `access-worker` placeholders. Complete their
-configuration and remove the temporary profiles as required by Section 13.
+`infrastructure/compose.d2-support.yaml` supplies the Access Service and
+Access Worker configuration, health checks, and dependencies used by the D2
+Compose script.
 
 Copy `.env.example` to the ignored `.env` only for host or PyCharm execution.
 Compose uses values from the repository-root environment template. Do not

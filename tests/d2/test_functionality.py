@@ -25,7 +25,8 @@ Required functions:
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-import httpx2
+# Directly from Copilot: use the declared httpx client because the original httpx2 import prevented D2 test collection.
+import httpx
 
 from tests.d2.support import (
     pause_access_provider,
@@ -47,7 +48,7 @@ from tests.d1.test_functionality import (
 def test_concurrent_booking_has_one_winner() -> None:
     resource_id = unique_id("test_concurrent_booking_has_one_winner")
     
-    with httpx2.Client(
+    with httpx.Client(
         base_url=RESOURCE_URL,
         timeout=TIMEOUT,
     ) as client:
@@ -248,7 +249,7 @@ def test_cancellation_eventually_revokes_access() -> None:
 def test_access_requires_user_header() -> None:
     reservation_id = unique_id("test_access_requires_user_header")
 
-    with httpx2.Client(
+    with httpx.Client(
         base_url="http://127.0.0.1:8003",
         timeout=TIMEOUT,
     ) as client:
@@ -288,7 +289,7 @@ def test_access_hides_another_users_record() -> None:
         expected_status="GRANTED",
     )
     
-    with httpx2.Client(
+    with httpx.Client(
         base_url="http://127.0.0.1:8003",
         timeout=TIMEOUT,
     ) as client:
@@ -420,7 +421,7 @@ def test_duplicate_cancellation_is_idempotent() -> None:
 def test_unknown_access_returns_not_found() -> None:
     reservation_id = unique_id("test_unknown_access_returns_not_found")
 
-    with httpx2.Client(
+    with httpx.Client(
         base_url="http://127.0.0.1:8003",
         timeout=TIMEOUT,
     ) as client:

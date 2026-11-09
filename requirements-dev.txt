@@ -1,4 +1,4 @@
-httpx2==2.7.0
+# Directly from Copilot: use the same supported HTTP client as the services so tests and scripts do not depend on the unavailable httpx2 package.
 httpx==0.28.1
 pika==1.4.4
 pymongo==4.17.0

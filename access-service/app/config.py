@@ -13,6 +13,7 @@ connections, declare RabbitMQ topology, or start either runtime process.
 # Worker settings separate so the broker consumer does not require Keycloak.
 
 import os
+from math import isfinite
 from dataclasses import dataclass
 from urllib.parse import urlparse, urlsplit
 
@@ -71,6 +72,7 @@ def load_service_settings() -> ServiceSettings:
 def load_worker_settings() -> WorkerSettings:
     uri, database = load_mongodb_settings()
     provider_url = required_env("ACCESS_PROVIDER_URL")
+    provider_url = validate_url("ACCESS_PROVIDER_URL", provider_url, {"http", "https"})
     rabbitmq_url = os.getenv("RABBITMQ_URL")
     if not rabbitmq_url:
         raise ValueError("RABBITMQ_URL is required")
@@ -89,7 +91,12 @@ def load_worker_settings() -> WorkerSettings:
     except ValueError as error:
         raise ValueError("RABBITMQ_URL must contain a valid port") from error
 
-    timeout = float(required_env("ACCESS_PROVIDER_TIMEOUT_SECONDS"))
+    try:
+        timeout = float(required_env("ACCESS_PROVIDER_TIMEOUT_SECONDS"))
+    except ValueError as error:
+        raise ValueError("ACCESS_PROVIDER_TIMEOUT_SECONDS must be a number") from error
+    if not isfinite(timeout) or timeout <= 0:
+        raise ValueError("ACCESS_PROVIDER_TIMEOUT_SECONDS must be positive and finite")
 
     return WorkerSettings(
         mongodb_uri=uri,

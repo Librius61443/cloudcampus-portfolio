@@ -10,7 +10,8 @@ from time import monotonic, sleep
 from typing import Any
 from urllib.parse import quote
 
-import httpx2
+# Directly from Copilot: use the declared httpx client so D2 helpers match the runtime dependency and can be imported in CI.
+import httpx
 import pika
 from dotenv import dotenv_values
 
@@ -48,7 +49,7 @@ def send_concurrent_reservation_requests(
         "http://127.0.0.1:8012",
     ),
     timeout_seconds: float = 5.0,
-) -> list[httpx2.Response]:
+) -> list[httpx.Response]:
     """Submit synchronized reservations across the supplied service processes."""
 
     if not user_ids:
@@ -58,11 +59,11 @@ def send_concurrent_reservation_requests(
 
     barrier = Barrier(len(user_ids))
 
-    def submit(index_and_user: tuple[int, str]) -> httpx2.Response:
+    def submit(index_and_user: tuple[int, str]) -> httpx.Response:
         index, user_id = index_and_user
         service_url = service_urls[index % len(service_urls)].rstrip("/")
         barrier.wait(timeout=timeout_seconds)
-        return httpx2.post(
+        return httpx.post(
             f"{service_url}/reservations",
             headers={"X-User-Id": user_id},
             json={"resourceId": resource_id, "slot": slot},
@@ -116,7 +117,7 @@ def wait_for_access_status(
     deadline = monotonic() + timeout_seconds
     last_status: str | None = None
 
-    with httpx2.Client(timeout=min(timeout_seconds, 5.0)) as client:
+    with httpx.Client(timeout=min(timeout_seconds, 5.0)) as client:
         while monotonic() < deadline:
             response = client.get(
                 f"{access_service_url.rstrip('/')}/access/{reservation_id}",
@@ -143,7 +144,7 @@ def pause_access_provider(
 ) -> None:
     """Pause later credential requests in the supplied Access Provider."""
 
-    response = httpx2.post(
+    response = httpx.post(
         f"{access_provider_url.rstrip('/')}/_test/pause",
         timeout=5.0,
     )
@@ -155,7 +156,7 @@ def release_access_provider(
 ) -> None:
     """Release credential requests paused by the supplied Access Provider."""
 
-    response = httpx2.post(
+    response = httpx.post(
         f"{access_provider_url.rstrip('/')}/_test/release",
         timeout=5.0,
     )

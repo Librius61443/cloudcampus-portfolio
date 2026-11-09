@@ -1,4 +1,12 @@
 services:
+  reservation-service:
+    # Directly from Copilot: enable the D2 publisher and topology dependency for the primary reservation service, which the original base Compose file left disconnected from RabbitMQ.
+    environment:
+      RABBITMQ_URL: "amqp://${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}@rabbitmq:5672/${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   access-provider:
     build:
       context: ../access-provider
@@ -55,26 +63,42 @@ services:
       - cloudcampus
 
   access-service:
-    profiles:
-      - deliverable-2
-
+    # Directly from Copilot: remove the temporary profile so the D2 compose script starts the completed Access HTTP service by default.
     image: cloudcampus-access:local
 
     build:
       context: ../access-service
 
-    # TODO(deliverable-2): Remove the temporary profile, supply the Access
-    # Service MongoDB configuration, publish 127.0.0.1:8003, wait for MongoDB
-    # health, and add an HTTP health check. The image default command starts
-    # app.main:app as defined by access-service/Dockerfile.
+    # Directly from Copilot: provide Access Service database settings, expose its D2 port, and wait for MongoDB before starting the HTTP process.
+    environment:
+      MONGODB_URI: "mongodb://${ACCESS_DB_USERNAME:?ACCESS_DB_USERNAME is required}:${ACCESS_DB_PASSWORD:?ACCESS_DB_PASSWORD is required}@mongodb:27017/access_db?authSource=access_db"
+      MONGODB_DATABASE: "access_db"
+    ports:
+      - "127.0.0.1:8003:8003"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import urllib.request;
+          urllib.request.urlopen(
+            "http://127.0.0.1:8003/health",
+            timeout=2
+          ).close()
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
     networks:
       - cloudcampus
 
   access-worker:
-    profiles:
-      - deliverable-2
-
+    # Directly from Copilot: remove the temporary profile so the D2 compose script starts the completed Access Worker by default.
     image: cloudcampus-access:local
 
     build:
@@ -85,15 +109,19 @@ services:
       - -m
       - app.worker_main
 
-    # TODO(deliverable-2): Remove the temporary profile, supply MongoDB,
-    # RabbitMQ, and Access Provider configuration. Wait for MongoDB, RabbitMQ,
-    # Access Provider, and Reservation Service to become healthy. Reservation
-    # Service declares the topology before this worker starts. Do not publish
-    # an HTTP port.
+    # Directly from Copilot: supply all worker dependencies and configuration so the production worker can connect to MongoDB, RabbitMQ, and the provider.
     environment:
+      MONGODB_URI: "mongodb://${ACCESS_DB_USERNAME:?ACCESS_DB_USERNAME is required}:${ACCESS_DB_PASSWORD:?ACCESS_DB_PASSWORD is required}@mongodb:27017/access_db?authSource=access_db"
+      MONGODB_DATABASE: "access_db"
       RABBITMQ_URL: "amqp://${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}:${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}@rabbitmq:5672/${RABBITMQ_VHOST:?RABBITMQ_VHOST is required}"
+      ACCESS_PROVIDER_URL: "http://access-provider:8004"
+      ACCESS_PROVIDER_TIMEOUT_SECONDS: "10.0"
     depends_on:
+      mongodb:
+        condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      access-provider:
         condition: service_healthy
       reservation-service:
         condition: service_healthy

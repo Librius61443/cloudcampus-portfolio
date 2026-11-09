@@ -17,9 +17,13 @@ RabbitMQ acknowledgements, receive delivery tags, declare topology, query
 MongoDB directly, define HTTP routes, or call the provider's test controls.
 """
 
-from .events import ReservationCancelledEvent, ReservationConfirmedEvent, ReservationLifecycleEvent
+from .events import (
+    ReservationCancelledEvent,
+    ReservationConfirmedEvent,
+    ReservationLifecycleEvent,
+)
 from .provider_client import AccessProviderClient, CredentialGenerationRequest
-from .repository import AccessRepository
+from .repository import AccessRepository, AccessReservationIdConflictError
 from .models import AccessRecord, AccessStatus
 from datetime import timedelta
 
@@ -61,8 +65,13 @@ class AccessEventProcessor:
                 status=AccessStatus.PENDING,
                 reservation_version=1,
             )
-            self.repository.create(pending)
-            existing=pending
+            # Directly from Copilot: tolerate a duplicate delivery racing another worker by re-reading the unique reservation record instead of failing the message.
+            try:
+                existing = self.repository.create(pending)
+            except AccessReservationIdConflictError:
+                existing = self.repository.get_owned(event.reservation_id, event.user_id)
+                if existing is None:
+                    raise
         
         if existing.status == AccessStatus.GRANTED:
             return
@@ -82,6 +91,13 @@ class AccessEventProcessor:
         result = self.provider_client.generate_credential(
             idempotency_key=event.event_id,
             request=request,
+        )
+
+        # Directly from Copilot: persist the provider result after generation so PENDING records reach GRANTED and duplicate deliveries retain the same credential.
+        self.repository.grant(
+            reservation_id=event.reservation_id,
+            user_id=event.user_id,
+            credential_id=result.credential_id,
         )
 
     def _process_cancellation(

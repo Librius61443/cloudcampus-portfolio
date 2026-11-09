@@ -4,7 +4,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import httpx2
+# Directly from Copilot: use the declared httpx client so the sample CLI has the same dependency as the services.
+import httpx
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -69,14 +70,14 @@ def main() -> int:
         headers["X-User-Id"] = arguments.user_id
 
     try:
-        response = httpx2.request(
+        response = httpx.request(
             method=arguments.method,
             url=arguments.url,
             json=request_data,
             headers=headers,
             timeout=arguments.timeout,
         )
-    except httpx2.RequestError as exc:
+    except httpx.RequestError as exc:
         print(f"Request failed: {exc}", file=sys.stderr)
         return 2
 
