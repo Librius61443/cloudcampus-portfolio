@@ -158,3 +158,43 @@ def test_paused_provider_leaves_access_pending() -> None:
 
     finally:
         release_access_provider()
+
+def test_released_provider_eventually_grants_access() -> None:
+    resource_id = unique_id("test_released_provider_eventually_grants_access")
+    user_id = "test_released_provider_user"
+    slot = future_slot()
+
+    pause_access_provider()
+
+    try:
+        with resource_client() as client:
+            create_resource(client, resource_id)
+
+        reservation_data = {
+            "resourceId": resource_id,
+            "slot": slot,
+        }
+
+        with reservation_client() as client:
+            response = client.post(
+                "/reservations",
+                json=reservation_data,
+                headers={"X-User-Id": user_id},
+            )
+
+        assert response.status_code == 201
+        reservation_id = response.json()["reservationId"]
+
+        release_access_provider()
+
+        access_record = wait_for_access_status(
+            reservation_id=reservation_id,
+            user_id=user_id,
+            expected_status="GRANTED",
+        )
+
+        assert isinstance(access_record["credentialId"], str)
+        assert access_record["credentialId"].strip()
+
+    finally:
+        release_access_provider()
