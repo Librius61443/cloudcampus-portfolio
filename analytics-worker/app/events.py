@@ -1,6 +1,6 @@
 import json
 from datetime import UTC, datetime
-from typing import Annotated, Literal, TypeAlias
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -81,7 +81,7 @@ class CancellationEvent(EventBase):
         return value
 
 
-ReservationLifecycleEvent: TypeAlias = ConfirmationEvent | CancellationEvent
+type ReservationLifecycleEvent = ConfirmationEvent | CancellationEvent
 
 
 def decode_event(body: bytes) -> ReservationLifecycleEvent:
