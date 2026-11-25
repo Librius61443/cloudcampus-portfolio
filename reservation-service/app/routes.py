@@ -39,6 +39,7 @@ from .models import (
     ReservationCreate,
     ReservationStatus,
 )
+from .service import ReservationService
 
 UserIdHeader = Annotated[
     str,
@@ -53,6 +54,12 @@ router = APIRouter(
 
 def get_reservation_service(request: Request):
     return request.app.state.reservation_service
+
+
+ReservationServiceDependency = Annotated[
+    ReservationService,
+    Depends(get_reservation_service),
+]
 
 
 @router.post(
@@ -75,7 +82,7 @@ def get_reservation_service(request: Request):
 def create_reservation(
     reservation: ReservationCreate,
     user_id: UserIdHeader,
-    service=Depends(get_reservation_service),  # noqa: B008
+    service: ReservationServiceDependency,
 ) -> Reservation:
     return service.create_reservation(
         user_id=user_id,
@@ -92,6 +99,7 @@ def create_reservation(
 )
 def list_reservations(
     user_id: UserIdHeader,
+    service: ReservationServiceDependency,
     reservation_status: Annotated[
         ReservationStatus | None,
         Query(alias="status"),
@@ -100,7 +108,6 @@ def list_reservations(
         date | None,
         Query(alias="date"),
     ] = None,
-    service=Depends(get_reservation_service),  # noqa: B008
 ) -> list[Reservation]:
     return service.list_reservations(
         user_id=user_id,
@@ -130,7 +137,7 @@ def get_reservation(
         ),
     ],
     user_id: UserIdHeader,
-    service=Depends(get_reservation_service),  # noqa: B008
+    service: ReservationServiceDependency,
 ) -> Reservation:
     return service.get_reservation(
         reservation_id=reservation_id,
@@ -162,7 +169,7 @@ def cancel_reservation(
         ),
     ],
     user_id: UserIdHeader,
-    service=Depends(get_reservation_service),  # noqa: B008
+    service: ReservationServiceDependency,
 ) -> Reservation:
     # Directly from Copilot: expose the cancel endpoint that the original D1 contract expects, because the route table was missing it entirely.
     return service.cancel_reservation(
