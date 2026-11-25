@@ -1,8 +1,26 @@
-"""Analytics lifecycle-event processing boundary.
 
-TODO(deliverable-3): Implement the application-service layer that converts one
-validated lifecycle event to its exact JSON-compatible wire document and asks
-the supplied HDFSEventStore to store it.
+from datetime import UTC
 
-RabbitMQ acknowledgement and topology logic do not belong in this module.
-"""
+
+class AnalyticsEventProcessor:
+    def __init__(self, hdfs_store):
+        self.hdfs_store = hdfs_store
+
+    def process(self, event):
+        # Serialize event fields to JSON-compatible
+        # values using the required camel-case names.
+        document = event.model_dump(mode="json")
+
+        # Normalize timestamp to required UTC Z format.
+        occurred = event.occurredAt.astimezone(UTC)
+        document["occurredAt"] = (
+            occurred.isoformat().replace("+00:00", "Z")
+        )
+
+        # Store one immutable historical record.
+        result = self.hdfs_store.store_event(
+            event.eventId,
+            document
+        )
+
+        return result

@@ -1,6 +1,24 @@
-"""Analytics Worker RabbitMQ-topology boundary.
+def declare_analytics_topology(channel):
 
-TODO(deliverable-3): Declare the fixed durable reservation.events direct
-exchange, durable analytics.events queue, and both required lifecycle-event
-bindings described in the handout.
-"""
+    channel.exchange_declare(
+        exchange="reservation.events",
+        exchange_type="direct",
+        durable=True
+    )
+
+    channel.queue_declare(
+        queue="analytics.events",
+        durable=True
+    )
+
+    channel.queue_bind(
+        exchange="reservation.events",
+        queue="analytics.events",
+        routing_key="reservation.confirmed"
+    )
+
+    channel.queue_bind(
+        exchange="reservation.events",
+        queue="analytics.events",
+        routing_key="reservation.cancelled"
+    )
