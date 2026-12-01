@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, status
 
 from .errors import ApplicationError, ApplicationErrorResponse
 from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
-from .repository import ResourceIdConflictError
+from .repository import ResourceIdConflictError, ResourceRepository
 
 router = APIRouter(
     prefix="/resources",
@@ -31,6 +31,9 @@ router = APIRouter(
 
 def get_repository(request: Request):
     return request.app.state.repository
+
+
+RepositoryDependency = Annotated[ResourceRepository, Depends(get_repository)]
 
 
 @router.post(
@@ -47,7 +50,7 @@ def get_repository(request: Request):
 )
 def create_resource(
     resource: ResourceCreate,
-    repository=Depends(get_repository),  # noqa: B008
+    repository: RepositoryDependency,
 ) -> Resource:
     try:
         return repository.create(resource)
@@ -72,6 +75,7 @@ def create_resource(
     status_code=status.HTTP_200_OK,
 )
 def list_resources(
+    repository: RepositoryDependency,
     resource_type: Annotated[
         str | None,
         Query(alias="type"),
@@ -85,7 +89,6 @@ def list_resources(
         int | None,
         Query(alias="minCapacity", gt=0),
     ] = None,
-    repository=Depends(get_repository),  # noqa: B008
 ) -> list[Resource]:
     return repository.list(
         resource_type=resource_type,
@@ -108,11 +111,11 @@ def list_resources(
     },
 )
 def get_resource(
+    repository: RepositoryDependency,
     resource_id: Annotated[
         str,
         Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
     ],
-    repository=Depends(get_repository),  # noqa: B008
 ) -> Resource:
     resource = repository.get(resource_id)
 
@@ -142,12 +145,12 @@ def get_resource(
     },
 )
 def update_resource(
+    repository: RepositoryDependency,
     updates: ResourceUpdate,
     resource_id: Annotated[
         str,
         Path(alias="resourceId", min_length=1, pattern=r".*\S.*"),
     ],
-    repository=Depends(get_repository),  # noqa: B008
 ) -> Resource:
     updated_resource = repository.update(
         resource_id,

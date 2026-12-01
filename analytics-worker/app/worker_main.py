@@ -1,10 +1,26 @@
-"""Executable entry point for the Analytics Worker process.
+from .config import load_settings
+from .event_processor import AnalyticsEventProcessor
+from .hdfs_store import HDFSEventStore
+from .rabbitmq_consumer import AnalyticsWorker
 
-TODO(deliverable-3): Load settings, construct the supplied HDFSEventStore,
-construct the Analytics event processor and RabbitMQ consumer, and start the
-long-lived consumer loop.
 
-Run the completed process with:
+def main() -> None:
+    settings = load_settings()
 
-    python -m app.worker_main
-"""
+    hdfs_store = HDFSEventStore(
+        webhdfs_url=settings.hdfs_web_url,
+        timeout_seconds=settings.hdfs_timeout_seconds,
+    )
+
+    processor = AnalyticsEventProcessor(hdfs_store)
+
+    worker = AnalyticsWorker(
+        rabbitmq_url=settings.rabbitmq_url,
+        processor=processor,
+    )
+
+    worker.run()
+
+
+if __name__ == "__main__":
+    main()
