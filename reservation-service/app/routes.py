@@ -22,29 +22,12 @@ calls, ID generation, clocks, and workflow sequencing do not belong here.
 
 from datetime import date
 from typing import Annotated
-
-from fastapi import (
-    APIRouter,
-    Depends,
-    Header,
-    Path,
-    Query,
-    Request,
-    status,
-)
-
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, status
 from .errors import ApplicationErrorResponse
-from .models import (
-    Reservation,
-    ReservationCreate,
-    ReservationStatus,
-)
+from .models import Reservation, ReservationCreate, ReservationStatus
 from .service import ReservationService
-
-UserIdHeader = Annotated[
-    str,
-    Header(alias="X-User-Id", min_length=1, pattern=r".*\S.*"),
-]
+from .auth import require_user
+from .token_verifier import VerifiedIdentity
 
 router = APIRouter(
     prefix="/reservations",
@@ -55,11 +38,8 @@ router = APIRouter(
 def get_reservation_service(request: Request):
     return request.app.state.reservation_service
 
-
-ReservationServiceDependency = Annotated[
-    ReservationService,
-    Depends(get_reservation_service),
-]
+CurrentUser = Annotated[VerifiedIdentity, Depends(require_user)]
+ReservationServiceDependency = Annotated[ReservationService, Depends(get_reservation_service)]
 
 
 @router.post(
@@ -68,6 +48,12 @@ ReservationServiceDependency = Annotated[
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
     responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApplicationErrorResponse,
+        },
         status.HTTP_404_NOT_FOUND: {
             "model": ApplicationErrorResponse,
         },
@@ -81,11 +67,11 @@ ReservationServiceDependency = Annotated[
 )
 def create_reservation(
     reservation: ReservationCreate,
-    user_id: UserIdHeader,
+    identity: CurrentUser,
     service: ReservationServiceDependency,
 ) -> Reservation:
     return service.create_reservation(
-        user_id=user_id,
+        user_id=identity.subject,
         resource_id=reservation.resource_id,
         slot=reservation.slot,
     )
@@ -98,7 +84,7 @@ def create_reservation(
     status_code=status.HTTP_200_OK,
 )
 def list_reservations(
-    user_id: UserIdHeader,
+    identity: CurrentUser,
     service: ReservationServiceDependency,
     reservation_status: Annotated[
         ReservationStatus | None,
@@ -110,7 +96,7 @@ def list_reservations(
     ] = None,
 ) -> list[Reservation]:
     return service.list_reservations(
-        user_id=user_id,
+        identity=identity.subject,
         status=reservation_status,
         date_filter=reservation_date,
     )
@@ -122,7 +108,16 @@ def list_reservations(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
     responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApplicationErrorResponse,
+        },          
         status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ApplicationErrorResponse,
         },
     },
@@ -136,12 +131,12 @@ def get_reservation(
             pattern=r".*\S.*",
         ),
     ],
-    user_id: UserIdHeader,
+    identity: CurrentUser,
     service: ReservationServiceDependency,
 ) -> Reservation:
     return service.get_reservation(
         reservation_id=reservation_id,
-        user_id=user_id,
+        user_id=identity.subject,
     )
 
 
@@ -151,10 +146,19 @@ def get_reservation(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
     responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApplicationErrorResponse,
+        },
         status.HTTP_404_NOT_FOUND: {
             "model": ApplicationErrorResponse,
         },
         status.HTTP_409_CONFLICT: {
+            "model": ApplicationErrorResponse,
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ApplicationErrorResponse,
         },
     },
@@ -168,11 +172,11 @@ def cancel_reservation(
             pattern=r".*\S.*",
         ),
     ],
-    user_id: UserIdHeader,
+    identity: CurrentUser,
     service: ReservationServiceDependency,
 ) -> Reservation:
     # Directly from Copilot: expose the cancel endpoint that the original D1 contract expects, because the route table was missing it entirely.
     return service.cancel_reservation(
         reservation_id=reservation_id,
-        user_id=user_id,
+        user_id=identity.subject,
     )

@@ -19,6 +19,7 @@ from .database import AccessDatabase
 from .errors import AccessApplicationError, access_application_error_handler
 from .repository import AccessRepository
 from .routes import router
+from .token_verifier import TokenVerifier
 
 # TODO(deliverable-2): Replace the health-only application construction with
 # the completed Access Service composition described above. Keep app.main:app
@@ -35,6 +36,13 @@ async def lifespan(app: FastAPI):
         repository.create_indexes()
         app.state.access_database = database
         app.state.access_repository = repository
+        app.state.token_verifier = TokenVerifier(
+            issuer=settings.oidc.issuer,
+            audience=settings.oidc.audience,
+            jwks_url=settings.oidc.jwks_url,
+            timeout_seconds=settings.oidc.timeout_seconds,
+        )
+
         yield
 
     finally:

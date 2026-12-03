@@ -26,6 +26,8 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from .errors import AccessApplicationError, ApplicationErrorResponse
 from .models import AccessRecord
 from .repository import AccessRepository
+from .auth import require_user
+from .token_verifier import VerifiedIdentity
 
 router = APIRouter(prefix="/access", tags=["access"])
 
@@ -34,27 +36,36 @@ def get_repository(request: Request) -> AccessRepository:
     # Directly from Copilot: keep the repository dependency in the handout-defined routes module instead of adding an unrelated dependencies.py file.
     return request.app.state.access_repository
 
+CurrentUser = Annotated[VerifiedIdentity, Depends(require_user)]
 
 @router.get(
     "/{reservationId}",
     response_model=AccessRecord,
     responses={
-        status.HTTP_404_NOT_FOUND: {"model": ApplicationErrorResponse},
+        status.HTTP_401_UNAUTHORIZED: {
+            "model": ApplicationErrorResponse
+        },
+
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApplicationErrorResponse
+        },
+
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApplicationErrorResponse
+        },
+
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApplicationErrorResponse
+        },
     },
 )
+
 def get_access(
     reservationId: str,
-    user_id: Annotated[
-        str,
-        Header(alias="X-User-Id", min_length=1),
-    ],
-    repository: AccessRepository = Depends(get_repository),
+    identity: CurrentUser,
+    repository: Annotated[AccessRepository, Depends(get_repository)]
 ):
-    # Directly from Copilot: declare dependency injection in the route signature and use the concrete error response model so FastAPI can build the route while preserving the owner-scoped lookup.
-    record = repository.get_owned(
-        reservationId,
-        user_id,
-    )
+    record = repository.get_owned(reservationId, identity.subject)
 
     if record is None:
         raise AccessApplicationError(

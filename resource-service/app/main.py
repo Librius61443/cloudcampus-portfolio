@@ -10,6 +10,7 @@ from .database import DatabaseConnection
 from .errors import ApplicationError, application_error_handler
 from .repository import ResourceRepository
 from .routes import router
+from .token_verifier import TokenVerifier
 
 
 @asynccontextmanager
@@ -23,6 +24,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     repository.create_indexes()
 
     app.state.repository = repository
+
+    app.state.token_verifier = TokenVerifier(
+        issuer=settings.oidc_issuer,
+        audience=settings.oidc_audience,
+        jwks_url=settings.oidc_jwks_url,
+        timeout_seconds=settings.oidc_timeout_seconds,
+    )
 
     try:
         yield
@@ -50,7 +58,3 @@ def health() -> dict[str, str]:
         "status": "ok",
         "service": "resource-service",
     }
-
-
-# TODO(deliverable-3): Construct one supplied TokenVerifier during lifespan
-# startup and place it in app.state for auth dependencies.

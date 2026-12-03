@@ -45,6 +45,7 @@ from .repository import ReservationRepository
 from .resource_client import ResourceClient
 from .routes import router
 from .service import ReservationService
+from .token_verifier import TokenVerifier
 
 
 class _NoopPublisher:
@@ -86,6 +87,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             id_factory=lambda: uuid4().hex,
             clock=lambda: datetime.now(UTC),
             event_publisher=publisher,
+        )
+        app.state.token_verifier = TokenVerifier(
+            issuer=settings.oidc.issuer,
+            audience=settings.oidc.audience,
+            jwks_url=settings.oidc.jwks_url,
+            timeout_seconds=settings.oidc.timeout_seconds,
         )
 
         yield
