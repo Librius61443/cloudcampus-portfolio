@@ -28,14 +28,6 @@ from uuid import uuid4
 # Directly from Copilot: use the declared httpx client because the original httpx2 import prevented D2 test collection.
 import httpx
 
-from tests.d2.support import (
-    pause_access_provider,
-    publish_reservation_event,
-    release_access_provider,
-    send_concurrent_reservation_requests,
-    wait_for_access_status,
-)
-
 from tests.d1.test_functionality import (
     TIMEOUT,
     create_resource,
@@ -44,6 +36,14 @@ from tests.d1.test_functionality import (
     resource_client,
     unique_id,
 )
+from tests.d2.support import (
+    pause_access_provider,
+    publish_reservation_event,
+    release_access_provider,
+    send_concurrent_reservation_requests,
+    wait_for_access_status,
+)
+
 
 def test_concurrent_booking_has_one_winner() -> None:
     resource_id = unique_id("test_concurrent_booking_has_one_winner")

@@ -17,15 +17,16 @@ RabbitMQ acknowledgements, receive delivery tags, declare topology, query
 MongoDB directly, define HTTP routes, or call the provider's test controls.
 """
 
+from datetime import timedelta
+
 from .events import (
     ReservationCancelledEvent,
     ReservationConfirmedEvent,
     ReservationLifecycleEvent,
 )
+from .models import AccessRecord, AccessStatus
 from .provider_client import AccessProviderClient, CredentialGenerationRequest
 from .repository import AccessRepository, AccessReservationIdConflictError
-from .models import AccessRecord, AccessStatus
-from datetime import timedelta
 
 
 class AccessEventProcessor:

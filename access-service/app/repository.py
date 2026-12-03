@@ -15,7 +15,6 @@ Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
 
-from typing import Any
 
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.database import Database
