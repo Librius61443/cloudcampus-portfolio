@@ -17,15 +17,16 @@ RabbitMQ acknowledgements, receive delivery tags, declare topology, query
 MongoDB directly, define HTTP routes, or call the provider's test controls.
 """
 
+from datetime import timedelta
+
 from .events import (
     ReservationCancelledEvent,
     ReservationConfirmedEvent,
     ReservationLifecycleEvent,
 )
+from .models import AccessRecord, AccessStatus
 from .provider_client import AccessProviderClient, CredentialGenerationRequest
 from .repository import AccessRepository, AccessReservationIdConflictError
-from .models import AccessRecord, AccessStatus
-from datetime import timedelta
 
 
 class AccessEventProcessor:
@@ -41,15 +42,15 @@ class AccessEventProcessor:
         if isinstance(event, ReservationConfirmedEvent):
             self._process_confirmation(event)
             return
-        
+
         if isinstance(event, ReservationCancelledEvent):
             self._process_cancellation(event)
             return
-        
+
         raise TypeError("Unsupported reservation event")
 
     def _process_confirmation(
-        self, 
+        self,
         event: ReservationConfirmedEvent,
     ) -> None:
         existing = self.repository.get_owned(event.reservation_id, event.user_id)
@@ -72,10 +73,10 @@ class AccessEventProcessor:
                 existing = self.repository.get_owned(event.reservation_id, event.user_id)
                 if existing is None:
                     raise
-        
+
         if existing.status == AccessStatus.GRANTED:
             return
-        
+
         if existing.status == AccessStatus.REVOKED:
             return
 
@@ -103,18 +104,18 @@ class AccessEventProcessor:
         )
 
     def _process_cancellation(
-        self, 
+        self,
         event: ReservationCancelledEvent,
     ) -> None:
         existing = self.repository.get_owned(event.reservation_id, event.user_id)
 
         if existing is None:
             return
-        
+
         if existing.status == AccessStatus.REVOKED:
             return
 
         self.repository.revoke(
-            reservation_id=event.reservation_id, 
+            reservation_id=event.reservation_id,
             user_id=event.user_id,
         )

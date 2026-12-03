@@ -5,7 +5,16 @@
 
 import os
 from dataclasses import dataclass
+from math import isfinite
 from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class OIDCSettings:
+    issuer: str
+    audience: str
+    jwks_url: str
+    timeout_seconds: float
 
 
 @dataclass(frozen=True)
@@ -13,6 +22,7 @@ class Settings:
     mongodb_uri: str
     mongodb_database: str
     rabbitmq_url: str | None
+    oidc: OIDCSettings
 
 
 def load_settings() -> Settings:
@@ -34,7 +44,6 @@ def load_settings() -> Settings:
     if mongodb_database != "reservation_db":
         raise ValueError("Reservation Service must use MONGODB_DATABASE=reservation_db")
 
-    # RabbitMQ is optional until it is added to the Docker setup.
     if rabbitmq_url:
         parsed_rabbitmq_url = urlsplit(rabbitmq_url)
         if (
@@ -56,4 +65,39 @@ def load_settings() -> Settings:
         mongodb_uri=mongodb_uri,
         mongodb_database=mongodb_database,
         rabbitmq_url=rabbitmq_url,
+        oidc=load_oidc_settings(),
+    )
+
+
+def required_env(name: str) -> str:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        raise ValueError(f"{name} is required")
+
+    return value.strip()
+
+
+def load_oidc_settings() -> OIDCSettings:
+    issuer = required_env("OIDC_ISSUER")
+    audience = required_env("OIDC_AUDIENCE")
+    jwks_url = required_env("OIDC_JWKS_URL")
+
+    for name, value in (("OIDC_ISSUER", issuer), ("OIDC_JWKS_URL", jwks_url)):
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError(f"{name} must be an absolute HTTP(S) URL")
+
+    try:
+        timeout = float(required_env("OIDC_TIMEOUT_SECONDS"))
+    except ValueError as error:
+        raise ValueError("OIDC_TIMEOUT_SECONDS must be a number") from error
+
+    if not isfinite(timeout) or timeout <= 0:
+        raise ValueError("OIDC_TIMEOUT_SECONDS must be positive and finite")
+
+    return OIDCSettings(
+        issuer=issuer,
+        audience=audience,
+        jwks_url=jwks_url,
+        timeout_seconds=timeout,
     )

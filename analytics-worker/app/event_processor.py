@@ -1,4 +1,3 @@
-
 from datetime import UTC
 
 
@@ -13,14 +12,9 @@ class AnalyticsEventProcessor:
 
         # Normalize timestamp to required UTC Z format.
         occurred = event.occurredAt.astimezone(UTC)
-        document["occurredAt"] = (
-            occurred.isoformat().replace("+00:00", "Z")
-        )
+        document["occurredAt"] = occurred.isoformat().replace("+00:00", "Z")
 
         # Store one immutable historical record.
-        result = self.hdfs_store.store_event(
-            event.eventId,
-            document
-        )
+        result = self.hdfs_store.store_event(event.eventId, document)
 
         return result

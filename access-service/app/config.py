@@ -13,17 +13,26 @@ connections, declare RabbitMQ topology, or start either runtime process.
 # Worker settings separate so the broker consumer does not require Keycloak.
 
 import os
-from math import isfinite
 from dataclasses import dataclass
+from math import isfinite
 from urllib.parse import urlparse, urlsplit
 
 ACCESS_DATABASE = "access_db"
 
 
 @dataclass(frozen=True)
+class OIDCSettings:
+    issuer: str
+    audience: str
+    jwks_url: str
+    timeout_seconds: float
+
+
+@dataclass(frozen=True)
 class ServiceSettings:
     mongodb_uri: str
     mongodb_database: str
+    oidc: OIDCSettings
 
 
 @dataclass(frozen=True)
@@ -66,6 +75,7 @@ def load_service_settings() -> ServiceSettings:
     return ServiceSettings(
         mongodb_uri=uri,
         mongodb_database=database,
+        oidc=load_oidc_settings(),
     )
 
 
@@ -104,4 +114,29 @@ def load_worker_settings() -> WorkerSettings:
         rabbitmq_url=rabbitmq_url,
         access_provider_url=provider_url,
         access_provider_timeout_seconds=timeout,
+    )
+
+
+def load_oidc_settings() -> OIDCSettings:
+    issuer = required_env("OIDC_ISSUER")
+    audience = required_env("OIDC_AUDIENCE")
+    jwks_url = required_env("OIDC_JWKS_URL")
+
+    jwks_url = validate_url("OIDC_JWKS_URL", jwks_url, {"http", "https"})
+
+    try:
+        timeout = float(required_env("OIDC_TIMEOUT_SECONDS"))
+    except ValueError as error:
+        raise ValueError("OIDC_TIMEOUT_SECONDS must be a number") from error
+
+    if not isfinite(timeout) or timeout <= 0:
+        raise ValueError("OIDC_TIMEOUT_SECONDS must be positive and finite")
+
+    issuer = validate_url("OIDC_ISSUER", issuer, {"http", "https"})
+
+    return OIDCSettings(
+        issuer=issuer,
+        audience=audience,
+        jwks_url=jwks_url,
+        timeout_seconds=timeout,
     )

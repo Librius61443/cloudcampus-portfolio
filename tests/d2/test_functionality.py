@@ -28,14 +28,6 @@ from uuid import uuid4
 # Directly from Copilot: use the declared httpx client because the original httpx2 import prevented D2 test collection.
 import httpx
 
-from tests.d2.support import (
-    pause_access_provider,
-    publish_reservation_event,
-    release_access_provider,
-    send_concurrent_reservation_requests,
-    wait_for_access_status,
-)
-
 from tests.d1.test_functionality import (
     TIMEOUT,
     create_resource,
@@ -44,6 +36,14 @@ from tests.d1.test_functionality import (
     resource_client,
     unique_id,
 )
+from tests.d2.support import (
+    pause_access_provider,
+    publish_reservation_event,
+    release_access_provider,
+    send_concurrent_reservation_requests,
+    wait_for_access_status,
+)
+
 
 def test_concurrent_booking_has_one_winner() -> None:
     resource_id = unique_id("test_concurrent_booking_has_one_winner")
@@ -51,7 +51,7 @@ def test_concurrent_booking_has_one_winner() -> None:
     # Directly from Copilot: remove the original unused client block that referenced undefined RESOURCE_URL; resource creation is performed by the shared D1 helper below.
     with resource_client() as client:
         create_resource(client, resource_id)
-    
+
     slot = future_slot()
 
     responses = send_concurrent_reservation_requests(
@@ -67,6 +67,7 @@ def test_concurrent_booking_has_one_winner() -> None:
 
     assert statuses.count(201) == 1
     assert statuses.count(409) == 1
+
 
 def test_confirmation_event_eventually_grants_access() -> None:
     resource_id = unique_id("test_confirmation_event_eventually_grants_access")
@@ -87,7 +88,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
             json=reservation_data,
             headers={"X-User-Id": user_id},
         )
-    
+
     assert response.status_code == 201
     reservation_id = response.json()["reservationId"]
 
@@ -110,6 +111,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
     assert access_record["status"] == "GRANTED"
     assert isinstance(access_record["credentialId"], str)
     assert access_record["credentialId"].strip()
+
 
 def test_paused_provider_leaves_access_pending() -> None:
     resource_id = unique_id("test_paused_provider_leaves_access_pending")
@@ -147,6 +149,7 @@ def test_paused_provider_leaves_access_pending() -> None:
 
     finally:
         release_access_provider()
+
 
 def test_released_provider_eventually_grants_access() -> None:
     resource_id = unique_id("test_released_provider_eventually_grants_access")
@@ -188,6 +191,7 @@ def test_released_provider_eventually_grants_access() -> None:
     finally:
         release_access_provider()
 
+
 def test_cancellation_eventually_revokes_access() -> None:
     resource_id = unique_id("test_cancellation_eventually_revokes_access")
     user_id = "test_cancellation_user"
@@ -207,7 +211,7 @@ def test_cancellation_eventually_revokes_access() -> None:
             json=reservation_data,
             headers={"X-User-Id": user_id},
         )
-    
+
     assert response.status_code == 201
     reservation_id = response.json()["reservationId"]
 
@@ -233,6 +237,7 @@ def test_cancellation_eventually_revokes_access() -> None:
 
     assert access_record["status"] == "REVOKED"
 
+
 def test_access_requires_user_header() -> None:
     reservation_id = unique_id("test_access_requires_user_header")
 
@@ -243,8 +248,9 @@ def test_access_requires_user_header() -> None:
         response = client.get(
             f"/access/{reservation_id}",
         )
-    
+
     assert response.status_code == 422
+
 
 def test_access_hides_another_users_record() -> None:
     resource_id = unique_id("test_access_hides_another_users_record")
@@ -266,7 +272,7 @@ def test_access_hides_another_users_record() -> None:
             json=reservation_data,
             headers={"X-User-Id": user_id_1},
         )
-    
+
     assert response.status_code == 201
     reservation_id = response.json()["reservationId"]
 
@@ -275,7 +281,7 @@ def test_access_hides_another_users_record() -> None:
         user_id=user_id_1,
         expected_status="GRANTED",
     )
-    
+
     with httpx.Client(
         base_url="http://127.0.0.1:8003",
         timeout=TIMEOUT,
@@ -287,6 +293,7 @@ def test_access_hides_another_users_record() -> None:
 
     assert response.status_code == 404
     assert response.json()["error"] == "ACCESS_NOT_FOUND"
+
 
 def test_duplicate_confirmation_is_idempotent() -> None:
     resource_id = unique_id("test_duplicate_confirmation_is_idempotent")
@@ -338,6 +345,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
     )
 
     assert second_access_record["credentialId"] == first_access_record["credentialId"]
+
 
 def test_duplicate_cancellation_is_idempotent() -> None:
     resource_id = unique_id("test_duplicate_cancellation_is_idempotent")
@@ -405,6 +413,7 @@ def test_duplicate_cancellation_is_idempotent() -> None:
     assert access_record["status"] == "REVOKED"
     assert second_access_record["status"] == "REVOKED"
 
+
 def test_unknown_access_returns_not_found() -> None:
     reservation_id = unique_id("test_unknown_access_returns_not_found")
 
@@ -419,4 +428,3 @@ def test_unknown_access_returns_not_found() -> None:
 
     assert response.status_code == 404
     assert response.json()["error"] == "ACCESS_NOT_FOUND"
-    

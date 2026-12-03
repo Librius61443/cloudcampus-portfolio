@@ -15,8 +15,6 @@ Access Provider, consume RabbitMQ messages, define HTTP routes, or choose HTTP
 status codes here.
 """
 
-from typing import Any
-
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
@@ -36,7 +34,7 @@ class AccessRepository:
         self.collection.create_index(
             [("reservationId", ASCENDING)], unique=True, name="reservation_id_unique"
         )
-    
+
     def get_owned(
         self,
         reservation_id: str,
@@ -51,9 +49,9 @@ class AccessRepository:
             return None
 
         return AccessRecord.model_validate(document)
-    
+
     def create(self, access: AccessRecord) -> AccessRecord:
-        stored =  AccessRecord(
+        stored = AccessRecord(
             **access.model_dump(by_alias=True),
         )
 
@@ -86,7 +84,7 @@ class AccessRepository:
                         AccessStatus.PENDING.value,
                         AccessStatus.GRANTED.value,
                     ],
-                }, 
+                },
                 "reservationVersion": 1,
             },
             {
@@ -103,7 +101,7 @@ class AccessRepository:
             return None
 
         return AccessRecord.model_validate(document)
-    
+
     def grant(
         self,
         *,
@@ -119,7 +117,7 @@ class AccessRepository:
                     "$in": [
                         AccessStatus.PENDING.value,
                     ],
-                }, 
+                },
                 "reservationVersion": 1,
             },
             {

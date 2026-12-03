@@ -43,6 +43,7 @@ class ApplicationError(Exception):
         error: str,
         message: str,
         details: dict[str, Any],
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
 
@@ -50,6 +51,7 @@ class ApplicationError(Exception):
         self.error = error
         self.message = message
         self.details = details
+        self.headers = headers or {}
 
 
 async def application_error_handler(
@@ -65,4 +67,5 @@ async def application_error_handler(
             "message": exc.message,
             "details": exc.details,
         },
+        headers=exc.headers,
     )

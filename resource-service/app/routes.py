@@ -42,7 +42,19 @@ RepositoryDependency = Annotated[ResourceRepository, Depends(get_repository)]
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
     responses={
-        status.HTTP_409_CONFLICT: {
+        401: {
+            "model": ApplicationErrorResponse,
+            "description": "Authentication required",
+        },
+        403: {
+            "model": ApplicationErrorResponse,
+            "description": "Inadequate permissions",
+        },
+        503: {
+            "model": ApplicationErrorResponse,
+            "description": "Identity provider unavailable",
+        },
+        409: {
             "model": ApplicationErrorResponse,
             "description": "Resource identifier already exists",
         },
@@ -138,9 +150,21 @@ def get_resource(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
     responses={
-        status.HTTP_404_NOT_FOUND: {
+        401: {
             "model": ApplicationErrorResponse,
-            "description": "Resource not found",
+            "description": "Authentication required",
+        },
+        403: {
+            "model": ApplicationErrorResponse,
+            "description": "Inadequate permissions",
+        },
+        503: {
+            "model": ApplicationErrorResponse,
+            "description": "Identity provider unavailable",
+        },
+        409: {
+            "model": ApplicationErrorResponse,
+            "description": "Resource identifier already exists",
         },
     },
 )
