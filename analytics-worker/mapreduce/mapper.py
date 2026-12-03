@@ -25,11 +25,7 @@ def main():
             raise ValueError("Unsupported event type")
 
         # Build the required composite key.
-        key = json.dumps(
-            [resource_id, date],
-            separators=(",", ":"),
-            ensure_ascii=False
-        )
+        key = json.dumps([resource_id, date], separators=(",", ":"), ensure_ascii=False)
 
         # Output key<TAB>confirmed<TAB>cancelled.
         print(f"{key}\t{confirmed}\t{cancelled}")
