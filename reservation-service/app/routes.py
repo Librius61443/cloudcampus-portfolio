@@ -22,11 +22,13 @@ calls, ID generation, clocks, and workflow sequencing do not belong here.
 
 from datetime import date
 from typing import Annotated
-from fastapi import APIRouter, Depends, Header, Path, Query, Request, status
+
+from fastapi import APIRouter, Depends, Path, Query, Request, status
+
+from .auth import require_user
 from .errors import ApplicationErrorResponse
 from .models import Reservation, ReservationCreate, ReservationStatus
 from .service import ReservationService
-from .auth import require_user
 from .token_verifier import VerifiedIdentity
 
 router = APIRouter(
@@ -37,6 +39,7 @@ router = APIRouter(
 
 def get_reservation_service(request: Request):
     return request.app.state.reservation_service
+
 
 CurrentUser = Annotated[VerifiedIdentity, Depends(require_user)]
 ReservationServiceDependency = Annotated[ReservationService, Depends(get_reservation_service)]
@@ -113,7 +116,7 @@ def list_reservations(
         },
         status.HTTP_403_FORBIDDEN: {
             "model": ApplicationErrorResponse,
-        },          
+        },
         status.HTTP_404_NOT_FOUND: {
             "model": ApplicationErrorResponse,
         },

@@ -5,8 +5,9 @@
 
 import os
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 from math import isfinite
+from urllib.parse import urlsplit
+
 
 @dataclass(frozen=True)
 class OIDCSettings:
@@ -14,6 +15,7 @@ class OIDCSettings:
     audience: str
     jwks_url: str
     timeout_seconds: float
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -66,6 +68,7 @@ def load_settings() -> Settings:
         oidc=load_oidc_settings(),
     )
 
+
 def required_env(name: str) -> str:
     value = os.getenv(name)
     if value is None or not value.strip():
@@ -81,7 +84,7 @@ def load_oidc_settings() -> OIDCSettings:
 
     for name, value in (("OIDC_ISSUER", issuer), ("OIDC_JWKS_URL", jwks_url)):
         parsed = urlsplit(value)
-        if (parsed.scheme not in {"http", "https"} or not parsed.hostname):
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError(f"{name} must be an absolute HTTP(S) URL")
 
     try:

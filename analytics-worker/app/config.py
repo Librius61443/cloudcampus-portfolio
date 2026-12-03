@@ -26,9 +26,7 @@ class Settings(BaseSettings):
             or not parsed.password
             or not parsed.path.strip("/")
         ):
-            raise ValueError(
-                "rabbitmq_url must be an authenticated AMQP URL with a virtual host"
-            )
+            raise ValueError("rabbitmq_url must be an authenticated AMQP URL with a virtual host")
         try:
             _ = parsed.port
         except ValueError as error:
@@ -46,9 +44,7 @@ class Settings(BaseSettings):
             or parsed.query
             or parsed.fragment
         ):
-            raise ValueError(
-                "hdfs_web_url must be an HTTP(S) base URL without an API path"
-            )
+            raise ValueError("hdfs_web_url must be an HTTP(S) base URL without an API path")
         try:
             _ = parsed.port
         except ValueError as error:

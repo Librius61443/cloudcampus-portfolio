@@ -24,10 +24,10 @@ from pydantic import BaseModel
 
 class AccessApplicationError(Exception):
     def __init__(
-        self, 
-        status_code: int, 
-        error: str, 
-        message: str, 
+        self,
+        status_code: int,
+        error: str,
+        message: str,
         details: dict[str, Any],
         headers: dict[str, str] | None = None,
     ):
@@ -50,7 +50,6 @@ async def access_application_error_handler(request: Request, exc: AccessApplicat
         message=exc.message,
         details=exc.details,
     )
-    
 
     return JSONResponse(
         status_code=exc.status_code,

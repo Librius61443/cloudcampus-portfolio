@@ -21,12 +21,12 @@ do not belong here. ``main.py`` activates this router with
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import APIRouter, Depends, Request, status
 
+from .auth import require_user
 from .errors import AccessApplicationError, ApplicationErrorResponse
 from .models import AccessRecord
 from .repository import AccessRepository
-from .auth import require_user
 from .token_verifier import VerifiedIdentity
 
 router = APIRouter(prefix="/access", tags=["access"])
@@ -36,34 +36,24 @@ def get_repository(request: Request) -> AccessRepository:
     # Directly from Copilot: keep the repository dependency in the handout-defined routes module instead of adding an unrelated dependencies.py file.
     return request.app.state.access_repository
 
+
 CurrentUser = Annotated[VerifiedIdentity, Depends(require_user)]
+
 
 @router.get(
     "/{reservationId}",
     response_model=AccessRecord,
     responses={
-        status.HTTP_401_UNAUTHORIZED: {
-            "model": ApplicationErrorResponse
-        },
-
-        status.HTTP_403_FORBIDDEN: {
-            "model": ApplicationErrorResponse
-        },
-
-        status.HTTP_404_NOT_FOUND: {
-            "model": ApplicationErrorResponse
-        },
-
-        status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "model": ApplicationErrorResponse
-        },
+        status.HTTP_401_UNAUTHORIZED: {"model": ApplicationErrorResponse},
+        status.HTTP_403_FORBIDDEN: {"model": ApplicationErrorResponse},
+        status.HTTP_404_NOT_FOUND: {"model": ApplicationErrorResponse},
+        status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ApplicationErrorResponse},
     },
 )
-
 def get_access(
     reservationId: str,
     identity: CurrentUser,
-    repository: Annotated[AccessRepository, Depends(get_repository)]
+    repository: Annotated[AccessRepository, Depends(get_repository)],
 ):
     record = repository.get_owned(reservationId, identity.subject)
 

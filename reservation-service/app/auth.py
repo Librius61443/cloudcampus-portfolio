@@ -16,12 +16,19 @@ independent of repositories and domain workflows.
 """
 
 from typing import Annotated
+
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from .errors import ApplicationError
-from .token_verifier import IdentityProviderUnavailableError, TokenVerificationError, VerifiedIdentity
+from .token_verifier import (
+    IdentityProviderUnavailableError,
+    TokenVerificationError,
+    VerifiedIdentity,
+)
 
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
+
 
 def get_current_identity(
     request: Request,
@@ -72,7 +79,9 @@ def require_role(required_role: str):
             )
 
         return identity
+
     return role_checker
+
 
 require_user = require_role("USER")
 require_resource_manager = require_role("RESOURCE_MANAGER")

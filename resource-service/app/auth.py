@@ -16,10 +16,16 @@ independent of repositories and domain workflows.
 """
 
 from typing import Annotated
+
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from .errors import ApplicationError
-from .token_verifier import VerifiedIdentity, TokenVerificationError, IdentityProviderUnavailableError
+from .token_verifier import (
+    IdentityProviderUnavailableError,
+    TokenVerificationError,
+    VerifiedIdentity,
+)
 
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
 
@@ -28,7 +34,7 @@ def get_current_identity(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> VerifiedIdentity:
-    if credentials is None:
+    if credentials is None or credentials.scheme.lower() != "bearer":
         raise ApplicationError(
             status_code=401,
             error="AUTHENTICATION_REQUIRED",
@@ -36,6 +42,8 @@ def get_current_identity(
             details={},
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    verifier = request.app.state.token_verifier
     try:
         return verifier.verify(credentials.credentials)
 
@@ -70,7 +78,9 @@ def require_role(required_role: str):
                 details={},
             )
         return identity
+
     return role_checker
+
 
 require_user = require_role("USER")
 require_resource_manager = require_role("RESOURCE_MANAGER")

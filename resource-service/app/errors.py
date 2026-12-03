@@ -67,5 +67,5 @@ async def application_error_handler(
             "message": exc.message,
             "details": exc.details,
         },
-        headers= exc.headers,
+        headers=exc.headers,
     )

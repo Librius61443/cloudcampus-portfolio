@@ -5,6 +5,7 @@
 
 import os
 from dataclasses import dataclass
+from math import isfinite
 from urllib.parse import urlparse
 
 
@@ -62,7 +63,6 @@ def load_settings() -> Settings:
 
     if not isfinite(oidc_timeout_seconds) or oidc_timeout_seconds <= 0:
         raise ValueError("OIDC_TIMEOUT_SECONDS must be finite and positive")
-
 
     return Settings(
         mongodb_uri=mongodb_uri,

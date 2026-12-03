@@ -22,7 +22,6 @@ from fastapi import APIRouter, Depends, Path, Query, Request, status
 from .errors import ApplicationError, ApplicationErrorResponse
 from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
 from .repository import ResourceIdConflictError, ResourceRepository
-from .auth import require_resource_manager
 
 router = APIRouter(
     prefix="/resources",
@@ -47,17 +46,14 @@ RepositoryDependency = Annotated[ResourceRepository, Depends(get_repository)]
             "model": ApplicationErrorResponse,
             "description": "Authentication required",
         },
-
         403: {
             "model": ApplicationErrorResponse,
             "description": "Inadequate permissions",
         },
-
         503: {
             "model": ApplicationErrorResponse,
             "description": "Identity provider unavailable",
         },
-
         409: {
             "model": ApplicationErrorResponse,
             "description": "Resource identifier already exists",
@@ -158,17 +154,14 @@ def get_resource(
             "model": ApplicationErrorResponse,
             "description": "Authentication required",
         },
-
         403: {
             "model": ApplicationErrorResponse,
             "description": "Inadequate permissions",
         },
-
         503: {
             "model": ApplicationErrorResponse,
             "description": "Identity provider unavailable",
         },
-
         409: {
             "model": ApplicationErrorResponse,
             "description": "Resource identifier already exists",

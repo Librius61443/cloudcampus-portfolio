@@ -13,11 +13,12 @@ connections, declare RabbitMQ topology, or start either runtime process.
 # Worker settings separate so the broker consumer does not require Keycloak.
 
 import os
-from math import isfinite
 from dataclasses import dataclass
+from math import isfinite
 from urllib.parse import urlparse, urlsplit
 
 ACCESS_DATABASE = "access_db"
+
 
 @dataclass(frozen=True)
 class OIDCSettings:
@@ -25,6 +26,7 @@ class OIDCSettings:
     audience: str
     jwks_url: str
     timeout_seconds: float
+
 
 @dataclass(frozen=True)
 class ServiceSettings:
@@ -119,7 +121,7 @@ def load_oidc_settings() -> OIDCSettings:
     issuer = required_env("OIDC_ISSUER")
     audience = required_env("OIDC_AUDIENCE")
     jwks_url = required_env("OIDC_JWKS_URL")
-    
+
     jwks_url = validate_url("OIDC_JWKS_URL", jwks_url, {"http", "https"})
 
     try:
