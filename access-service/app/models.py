@@ -33,12 +33,15 @@ from pydantic import (
 
 _SLOT_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:00:00Z\Z")
 
+
 def validate_non_blank(value: str) -> str:
     if not value.strip():
         raise ValueError("value must contain non-whitespace text")
     return value
 
+
 NonBlankString = Annotated[str, AfterValidator(validate_non_blank)]
+
 
 class AccessStatus(StrEnum):
     PENDING = "PENDING"

@@ -10,14 +10,7 @@ def output_result(key, confirmed, cancelled):
     cancellation_rate = cancelled / confirmed if confirmed > 0 else 0.0
 
     # Output exactly six tab-separated fields.
-    print(
-        f"{resource_id}\t"
-        f"{date}\t"
-        f"{confirmed}\t"
-        f"{cancelled}\t"
-        f"{retained}\t"
-        f"{cancellation_rate:.6f}"
-    )
+    print(f"{resource_id}\t{date}\t{confirmed}\t{cancelled}\t{retained}\t{cancellation_rate:.6f}")
 
 
 def main():
@@ -34,11 +27,7 @@ def main():
 
         # A different key means the previous group ended.
         if current_key is not None and key != current_key:
-            output_result(
-                current_key,
-                confirmed_total,
-                cancelled_total
-            )
+            output_result(current_key, confirmed_total, cancelled_total)
 
             confirmed_total = 0
             cancelled_total = 0
@@ -51,11 +40,7 @@ def main():
 
     # Output the final group after the loop.
     if current_key is not None:
-        output_result(
-            current_key,
-            confirmed_total,
-            cancelled_total
-        )
+        output_result(current_key, confirmed_total, cancelled_total)
 
 
 if __name__ == "__main__":
