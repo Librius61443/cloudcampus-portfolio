@@ -28,6 +28,7 @@ from uuid import uuid4
 # Directly from Copilot: use the declared httpx client because the original httpx2 import prevented D2 test collection.
 import httpx
 
+from tests.auth import SUBJECTS, auth_headers
 from tests.d1.test_functionality import (
     TIMEOUT,
     create_resource,
@@ -57,10 +58,7 @@ def test_concurrent_booking_has_one_winner() -> None:
     responses = send_concurrent_reservation_requests(
         resource_id=resource_id,
         slot=slot,
-        user_ids=[
-            "test_concurrent_booking_user_1",
-            "test_concurrent_booking_user_2",
-        ],
+        user_ids=["alice", "bob"],
     )
 
     statuses = [response.status_code for response in responses]
@@ -71,7 +69,7 @@ def test_concurrent_booking_has_one_winner() -> None:
 
 def test_confirmation_event_eventually_grants_access() -> None:
     resource_id = unique_id("test_confirmation_event_eventually_grants_access")
-    user_id = "test_confirmation_event_user"
+    username = "alice"
     slot = future_slot()
 
     with resource_client() as client:
@@ -86,7 +84,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 201
@@ -94,7 +92,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
 
     access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="GRANTED",
     )
 
@@ -103,7 +101,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
     ).strftime("%Y-%m-%dT%H:00:00Z")
 
     assert access_record["reservationId"] == reservation_id
-    assert access_record["userId"] == user_id
+    assert access_record["userId"] == SUBJECTS[username]
     assert access_record["resourceId"] == resource_id
     assert access_record["slot"] == slot
     assert access_record["validFrom"] == slot
@@ -115,7 +113,7 @@ def test_confirmation_event_eventually_grants_access() -> None:
 
 def test_paused_provider_leaves_access_pending() -> None:
     resource_id = unique_id("test_paused_provider_leaves_access_pending")
-    user_id = "test_paused_provider_user"
+    username = "alice"
     slot = future_slot()
 
     pause_access_provider()
@@ -133,7 +131,7 @@ def test_paused_provider_leaves_access_pending() -> None:
             response = client.post(
                 "/reservations",
                 json=reservation_data,
-                headers={"X-User-Id": user_id},
+                headers=auth_headers(username),
             )
 
         assert response.status_code == 201
@@ -141,7 +139,7 @@ def test_paused_provider_leaves_access_pending() -> None:
 
         access_record = wait_for_access_status(
             reservation_id=reservation_id,
-            user_id=user_id,
+            username=username,
             expected_status="PENDING",
         )
 
@@ -153,7 +151,7 @@ def test_paused_provider_leaves_access_pending() -> None:
 
 def test_released_provider_eventually_grants_access() -> None:
     resource_id = unique_id("test_released_provider_eventually_grants_access")
-    user_id = "test_released_provider_user"
+    username = "alice"
     slot = future_slot()
 
     pause_access_provider()
@@ -171,7 +169,7 @@ def test_released_provider_eventually_grants_access() -> None:
             response = client.post(
                 "/reservations",
                 json=reservation_data,
-                headers={"X-User-Id": user_id},
+                headers=auth_headers(username),
             )
 
         assert response.status_code == 201
@@ -181,7 +179,7 @@ def test_released_provider_eventually_grants_access() -> None:
 
         access_record = wait_for_access_status(
             reservation_id=reservation_id,
-            user_id=user_id,
+            username=username,
             expected_status="GRANTED",
         )
 
@@ -194,7 +192,7 @@ def test_released_provider_eventually_grants_access() -> None:
 
 def test_cancellation_eventually_revokes_access() -> None:
     resource_id = unique_id("test_cancellation_eventually_revokes_access")
-    user_id = "test_cancellation_user"
+    username = "alice"
     slot = future_slot()
 
     with resource_client() as client:
@@ -209,7 +207,7 @@ def test_cancellation_eventually_revokes_access() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 201
@@ -217,21 +215,21 @@ def test_cancellation_eventually_revokes_access() -> None:
 
     access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="GRANTED",
     )
 
     with reservation_client() as client:
         response = client.post(
             f"/reservations/{reservation_id}/cancel",
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 200
 
     access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="REVOKED",
     )
 
@@ -249,13 +247,13 @@ def test_access_requires_user_header() -> None:
             f"/access/{reservation_id}",
         )
 
-    assert response.status_code == 422
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json()["error"] == "AUTHENTICATION_REQUIRED"
 
 
 def test_access_hides_another_users_record() -> None:
     resource_id = unique_id("test_access_hides_another_users_record")
-    user_id_1 = "reservation_owner"
-    user_id_2 = "unauthorized_requester"
     slot = future_slot()
 
     with resource_client() as client:
@@ -270,7 +268,6 @@ def test_access_hides_another_users_record() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": user_id_1},
         )
 
     assert response.status_code == 201
@@ -278,7 +275,7 @@ def test_access_hides_another_users_record() -> None:
 
     wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id_1,
+        username="alice",
         expected_status="GRANTED",
     )
 
@@ -288,7 +285,7 @@ def test_access_hides_another_users_record() -> None:
     ) as client:
         response = client.get(
             f"/access/{reservation_id}",
-            headers={"X-User-Id": user_id_2},
+            headers=auth_headers("bob"),
         )
 
     assert response.status_code == 404
@@ -297,7 +294,7 @@ def test_access_hides_another_users_record() -> None:
 
 def test_duplicate_confirmation_is_idempotent() -> None:
     resource_id = unique_id("test_duplicate_confirmation_is_idempotent")
-    user_id = "test_duplicate_confirmation_user"
+    username = "alice"
     slot = future_slot()
 
     with resource_client() as client:
@@ -312,7 +309,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 201
@@ -320,7 +317,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
 
     first_access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="GRANTED",
     )
 
@@ -330,7 +327,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
         "reservationId": reservation_id,
         "reservationVersion": 1,
         "resourceId": resource_id,
-        "userId": user_id,
+        "userId": SUBJECTS[username],
         "slot": slot,
         "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     }
@@ -340,7 +337,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
 
     second_access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="GRANTED",
     )
 
@@ -349,7 +346,7 @@ def test_duplicate_confirmation_is_idempotent() -> None:
 
 def test_duplicate_cancellation_is_idempotent() -> None:
     resource_id = unique_id("test_duplicate_cancellation_is_idempotent")
-    user_id = "test_duplicate_cancellation_user"
+    username = "alice"
     slot = future_slot()
 
     with resource_client() as client:
@@ -364,7 +361,7 @@ def test_duplicate_cancellation_is_idempotent() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 201
@@ -372,21 +369,21 @@ def test_duplicate_cancellation_is_idempotent() -> None:
 
     wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="GRANTED",
     )
 
     with reservation_client() as client:
         response = client.post(
             f"/reservations/{reservation_id}/cancel",
-            headers={"X-User-Id": user_id},
+            headers=auth_headers(username),
         )
 
     assert response.status_code == 200
 
     access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="REVOKED",
     )
 
@@ -396,7 +393,7 @@ def test_duplicate_cancellation_is_idempotent() -> None:
         "reservationId": reservation_id,
         "reservationVersion": 2,
         "resourceId": resource_id,
-        "userId": user_id,
+        "userId": SUBJECTS[username],
         "slot": slot,
         "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
     }
@@ -406,7 +403,7 @@ def test_duplicate_cancellation_is_idempotent() -> None:
 
     second_access_record = wait_for_access_status(
         reservation_id=reservation_id,
-        user_id=user_id,
+        username=username,
         expected_status="REVOKED",
     )
 
@@ -423,7 +420,7 @@ def test_unknown_access_returns_not_found() -> None:
     ) as client:
         response = client.get(
             f"/access/{reservation_id}",
-            headers={"X-User-Id": "unknown_access_user"},
+            headers=auth_headers("alice"),
         )
 
     assert response.status_code == 404

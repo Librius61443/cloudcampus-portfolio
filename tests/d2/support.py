@@ -15,6 +15,8 @@ import httpx
 import pika
 from dotenv import dotenv_values
 
+from tests.auth import auth_headers
+
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -57,6 +59,7 @@ def send_concurrent_reservation_requests(
     if not service_urls:
         raise ValueError("at least one Reservation Service URL is required")
 
+    tokens = {u: auth_headers(u) for u in user_ids}
     barrier = Barrier(len(user_ids))
 
     def submit(index_and_user: tuple[int, str]) -> httpx.Response:
@@ -65,7 +68,7 @@ def send_concurrent_reservation_requests(
         barrier.wait(timeout=timeout_seconds)
         return httpx.post(
             f"{service_url}/reservations",
-            headers={"X-User-Id": user_id},
+            headers=tokens[user_id],
             json={"resourceId": resource_id, "slot": slot},
             timeout=timeout_seconds,
         )
@@ -107,7 +110,7 @@ def publish_reservation_event(event: Mapping[str, object]) -> None:
 def wait_for_access_status(
     *,
     reservation_id: str,
-    user_id: str,
+    username: str,
     expected_status: str,
     timeout_seconds: float = 10.0,
     access_service_url: str = "http://127.0.0.1:8003",
@@ -121,7 +124,7 @@ def wait_for_access_status(
         while monotonic() < deadline:
             response = client.get(
                 f"{access_service_url.rstrip('/')}/access/{reservation_id}",
-                headers={"X-User-Id": user_id},
+                headers=auth_headers(username),
             )
             if response.status_code == 200:
                 payload = response.json()
