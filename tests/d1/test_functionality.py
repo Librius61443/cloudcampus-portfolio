@@ -2,23 +2,19 @@ from datetime import UTC
 
 import httpx
 
+from tests.auth import auth_headers
+
 RESOURCE_URL = "http://127.0.0.1:8001"
 RESERVATION_URL = "http://127.0.0.1:8002"
 TIMEOUT = 5.0
 
 
 def resource_client():
-    return httpx.Client(
-        base_url=RESOURCE_URL,
-        timeout=TIMEOUT,
-    )
+    return httpx.Client(base_url=RESOURCE_URL, timeout=TIMEOUT, headers=auth_headers("carol"))
 
 
-def reservation_client():
-    return httpx.Client(
-        base_url=RESERVATION_URL,
-        timeout=TIMEOUT,
-    )
+def reservation_client(username: str = "alice"):
+    return httpx.Client(base_url=RESERVATION_URL, timeout=TIMEOUT, headers=auth_headers(username))
 
 
 def unique_id(prefix: str) -> str:
@@ -161,7 +157,6 @@ def test_create_reservation_for_active_resource() -> None:
         response = client.post(
             "/reservations",
             json=reservation_data,
-            headers={"X-User-Id": "user1"},
         )
     assert response.status_code == 201
     data = response.json()
@@ -182,7 +177,8 @@ def test_reject_reservation_for_disabled_resource() -> None:
     }
     with reservation_client() as client:
         response = client.post(
-            "/reservations", json=reservation_data, headers={"X-User-Id": "user1"}
+            "/reservations",
+            json=reservation_data,
         )
     assert response.status_code == 409  # Conflict
     assert response.json()["error"] == "RESOURCE_DISABLED"
@@ -203,19 +199,11 @@ def test_reject_occupied_slot() -> None:
     }
 
     with reservation_client() as client:
-        response1 = client.post(
-            "/reservations",
-            json=reservation_data,
-            headers={"X-User-Id": "user1"},
-        )
+        response1 = client.post("/reservations", json=reservation_data)
 
         assert response1.status_code == 201
 
-        response2 = client.post(
-            "/reservations",
-            json=reservation_data,
-            headers={"X-User-Id": "user2"},
-        )
+        response2 = client.post("/reservations", json=reservation_data, headers=auth_headers("bob"))
 
     assert response2.status_code == 409
     assert response2.json()["error"] == "SLOT_UNAVAILABLE"
@@ -239,24 +227,22 @@ def test_list_only_requesting_user_reservations() -> None:
     }
 
     with reservation_client() as client:
-        response1 = client.post(
-            "/reservations", json=reservation_data1, headers={"X-User-Id": "user1"}
-        )
+        response1 = client.post("/reservations", json=reservation_data1)
         assert response1.status_code == 201
 
         response2 = client.post(
-            "/reservations", json=reservation_data2, headers={"X-User-Id": "user2"}
+            "/reservations", json=reservation_data2, headers=auth_headers("bob")
         )
         assert response2.status_code == 201
 
-        response_list_user1 = client.get("/reservations", headers={"X-User-Id": "user1"})
+        response_list_user1 = client.get("/reservations")
 
         assert response_list_user1.status_code == 200
         data = response_list_user1.json()
 
         assert any(r["reservationId"] == response1.json()["reservationId"] for r in data)
 
-        assert all(r["userId"] == "user1" for r in data)
+        assert all(r["userId"] == "user-alice" for r in data)
 
 
 def test_cancel_reservation() -> None:
@@ -271,20 +257,13 @@ def test_cancel_reservation() -> None:
     }
 
     with reservation_client() as client:
-        response_create = client.post(
-            "/reservations",
-            json=reservation_data,
-            headers={"X-User-Id": "user1"},
-        )
+        response_create = client.post("/reservations", json=reservation_data)
 
         assert response_create.status_code == 201
 
         reservation_id = response_create.json()["reservationId"]
 
-        response_cancel = client.post(
-            f"/reservations/{reservation_id}/cancel",
-            headers={"X-User-Id": "user1"},
-        )
+        response_cancel = client.post(f"/reservations/{reservation_id}/cancel")
 
     assert response_cancel.status_code == 200
     assert response_cancel.json()["status"] == "CANCELLED"

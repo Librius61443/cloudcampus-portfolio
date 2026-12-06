@@ -85,6 +85,11 @@ def create_reservation(
     response_model=list[Reservation],
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": ApplicationErrorResponse},
+        status.HTTP_403_FORBIDDEN: {"model": ApplicationErrorResponse},
+        status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ApplicationErrorResponse},
+    },
 )
 def list_reservations(
     identity: CurrentUser,
@@ -99,7 +104,7 @@ def list_reservations(
     ] = None,
 ) -> list[Reservation]:
     return service.list_reservations(
-        identity=identity.subject,
+        user_id=identity.subject,
         status=reservation_status,
         date_filter=reservation_date,
     )

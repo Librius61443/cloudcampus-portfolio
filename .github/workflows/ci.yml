@@ -15,8 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Deliverable 1 begins with these shared jobs. They remain part of the
-  # workflow in later deliverables.
   quality:
     name: "[Shared from D1] Code quality"
     runs-on: ubuntu-22.04
@@ -85,6 +83,7 @@ jobs:
   system-tests:
     name: "[D1] System Tests"
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     needs:
       - quality
       - service-tests
@@ -106,29 +105,28 @@ jobs:
       - name: Create ephemeral CI configuration
         run: |
           cp .env.example .env
-          docker compose --env-file .env --file infrastructure/compose.yaml config --quiet
+          ./scripts/d3/compose.sh config --quiet
 
-      - name: Start D1 infrastructure
-        run: |
-          docker compose \
-          --env-file .env \
-          --file infrastructure/compose.yaml \
-          up --build --detach --wait --wait-timeout 120
+      - name: Start D3 application with Keycloak
+        run: >
+          ./scripts/d3/compose.sh
+          up --build --detach --wait --wait-timeout 300
 
-      - name: Run tests
+      - name: Run D1 tests
         run: python -m pytest tests/d1/test_functionality.py
 
-      - name: Failure Compose logs on
+      - name: Print Compose logs on failure
         if: failure()
-        run: docker compose --env-file .env --file infrastructure/compose.yaml logs
+        run: ./scripts/d3/compose.sh logs --no-color
 
       - name: Stop containers and remove CI volumes
         if: always()
-        run: docker compose --env-file .env --file infrastructure/compose.yaml down --volumes --remove-orphans
+        run: ./scripts/d3/compose.sh down --volumes --remove-orphans
 
   messaging-integration:
     name: "[D2] Messaging integration"
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     needs:
       - quality
       - service-tests
@@ -152,30 +150,40 @@ jobs:
         run: cp .env.example .env
 
       - name: Start complete D2 infrastructure
-        run: >
-          ./scripts/d2/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml
-          up --build --detach --wait
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            up --build --detach --wait --wait-timeout 300
 
       - name: Run D2 tests
         run: python -m pytest tests/d2/test_functionality.py
 
       - name: Print D2 container logs on failure
         if: failure()
-        run: ./scripts/d2/compose.sh logs --no-color
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            logs --no-color
 
       - name: Remove D2 test containers and volumes
         if: always()
-        run: >
-          ./scripts/d2/compose.sh
-          down --volumes --remove-orphans
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            down --volumes --remove-orphans
 
   d3-integration:
-    name: "[D3 support] Analytics and security integration"
+    name: "[D3] Analytics and security integration"
     runs-on: ubuntu-22.04
+    timeout-minutes: 40
     needs:
       - quality
       - service-tests
+      - system-tests
+      - messaging-integration
 
     steps:
       - name: Check out repository
@@ -194,21 +202,19 @@ jobs:
       - name: Create ephemeral CI configuration
         run: cp .env.example .env
 
-      - name: Start supplied D3 infrastructure
+      - name: Start complete D3 system
         run: >
           ./scripts/d3/compose.sh
-          up --detach --wait --wait-timeout 240
-          keycloak rabbitmq namenode datanode resource-manager node-manager
+          up --build --detach --wait --wait-timeout 300
 
-      - name: Confirm Keycloak is ready
-        run: >
-          curl --fail --silent --show-error
-          http://127.0.0.1:8080/realms/cloudcampus/.well-known/openid-configuration
+      - name: Run D3 tests
+        run: python -m pytest tests/d3/test_functionality.py
 
-      # TODO(deliverable-3): Make this job depend on the completed D1 and D2
-      # jobs. Extend startup to include the complete application, Analytics
-      # Worker, and Hadoop services. Run tests/d3/test_functionality.py.
-      # Preserve bounded readiness, failure logs, and unconditional cleanup.
+      - name: Run large Hadoop job
+        run: ./scripts/d3/analytics.sh run large
+
+      - name: Validate large Hadoop output
+        run: ./scripts/d3/analytics.sh validate large
 
       - name: Print D3 logs on failure
         if: failure()
