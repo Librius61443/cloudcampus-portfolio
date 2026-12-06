@@ -170,7 +170,7 @@ jobs:
       - name: Remove D2 test containers and volumes
         if: always()
         run:
-          ./scripts/d3/compose.sh \
+          ./scripts/d3/compose.sh
           --file infrastructure/compose.d2-concurrency.yaml \
           --file infrastructure/compose.d3-concurrency.yaml \
           down --volumes --remove-orphans
