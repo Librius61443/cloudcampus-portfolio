@@ -150,30 +150,30 @@ jobs:
         run: cp .env.example .env
 
       - name: Start complete D2 infrastructure
-        run: >
-          ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml \
-          --file infrastructure/compose.d3-concurrency.yaml \
-          up --build --detach --wait --wait-timeout 300
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            up --build --detach --wait --wait-timeout 300
 
       - name: Run D2 tests
         run: python -m pytest tests/d2/test_functionality.py
 
       - name: Print D2 container logs on failure
         if: failure()
-        run: >
-          ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml \
-          --file infrastructure/compose.d3-concurrency.yaml \
-          logs --no-color
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            logs --no-color
 
       - name: Remove D2 test containers and volumes
         if: always()
-        run:
-          ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml \
-          --file infrastructure/compose.d3-concurrency.yaml \
-          down --volumes --remove-orphans
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            down --volumes --remove-orphans
 
   d3-integration:
     name: "[D3] Analytics and security integration"
