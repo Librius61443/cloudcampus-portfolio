@@ -1,0 +1,10 @@
+services:
+  reservation-service-secondary:
+    environment:
+      OIDC_ISSUER: "http://127.0.0.1:8080/realms/cloudcampus"
+      OIDC_AUDIENCE: "cloudcampus-api"
+      OIDC_JWKS_URL: "http://keycloak:8080/realms/cloudcampus/protocol/openid-connect/certs"
+      OIDC_TIMEOUT_SECONDS: "2.0"
+    depends_on:
+      keycloak:
+        condition: service_healthy

@@ -152,8 +152,8 @@ jobs:
       - name: Start complete D2 infrastructure
         run: >
           ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml
-          --file infrastructure/compose.d3-security.yaml
+          --file infrastructure/compose.d2-concurrency.yaml \
+          --file infrastructure/compose.d3-concurrency.yaml \
           up --build --detach --wait --wait-timeout 300
 
       - name: Run D2 tests
@@ -163,16 +163,16 @@ jobs:
         if: failure()
         run: >
           ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml
-          --file infrastructure/compose.d3-security.yaml
+          --file infrastructure/compose.d2-concurrency.yaml \
+          --file infrastructure/compose.d3-concurrency.yaml \
           logs --no-color
 
       - name: Remove D2 test containers and volumes
         if: always()
-        run: >
-          ./scripts/d3/compose.sh
-          --file infrastructure/compose.d2-concurrency.yaml
-          --file infrastructure/compose.d3-security.yaml
+        run:
+          ./scripts/d3/compose.sh \
+          --file infrastructure/compose.d2-concurrency.yaml \
+          --file infrastructure/compose.d3-concurrency.yaml \
           down --volumes --remove-orphans
 
   d3-integration:
