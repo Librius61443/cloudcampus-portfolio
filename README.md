@@ -170,13 +170,11 @@ The D2 suite covers concurrent booking, confirmation and cancellation events,
 provider pause and release behavior, owner isolation, idempotency, and
 not-found responses.
 
-Run the ten required D3 tests once implemented:
+Run the ten required D3 tests:
 
 ```bash
 .venv/bin/python -m pytest tests/d3/test_functionality.py
 ```
-
-The D3 test file currently contains the required names but no test functions.
 
 ### Service APIs and documentation
 
