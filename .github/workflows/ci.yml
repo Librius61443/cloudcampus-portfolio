@@ -107,6 +107,11 @@ jobs:
           cp .env.example .env
           ./scripts/d3/compose.sh config --quiet
 
+      - name: Start Keycloak
+        run: >
+          ./scripts/d3/compose.sh
+          up --detach --wait --wait-timeout 300 keycloak
+
       - name: Start HDFS
         run: >
           ./scripts/d3/compose.sh
@@ -126,6 +131,8 @@ jobs:
           ./scripts/d3/compose.sh logs --no-color
           docker inspect --format '{{json .State.Health}}' \
             "$(./scripts/d3/compose.sh ps --all --quiet datanode)" || true
+          docker inspect --format '{{json .State.Health}}' \
+            "$(./scripts/d3/compose.sh ps --all --quiet keycloak)" || true
 
       - name: Stop containers and remove CI volumes
         if: always()
@@ -157,6 +164,13 @@ jobs:
       - name: Create ephemeral CI configuration
         run: cp .env.example .env
 
+      - name: Start Keycloak
+        run: |
+          ./scripts/d3/compose.sh \
+            --file infrastructure/compose.d2-concurrency.yaml \
+            --file infrastructure/compose.d3-concurrency.yaml \
+            up --detach --wait --wait-timeout 300 keycloak
+
       - name: Start HDFS
         run: |
           ./scripts/d3/compose.sh \
@@ -186,6 +200,11 @@ jobs:
               --file infrastructure/compose.d2-concurrency.yaml \
               --file infrastructure/compose.d3-concurrency.yaml \
               ps --all --quiet datanode)" || true
+          docker inspect --format '{{json .State.Health}}' \
+            "$(./scripts/d3/compose.sh \
+              --file infrastructure/compose.d2-concurrency.yaml \
+              --file infrastructure/compose.d3-concurrency.yaml \
+              ps --all --quiet keycloak)" || true
 
       - name: Remove D2 test containers and volumes
         if: always()
@@ -222,6 +241,11 @@ jobs:
       - name: Create ephemeral CI configuration
         run: cp .env.example .env
 
+      - name: Start Keycloak
+        run: >
+          ./scripts/d3/compose.sh
+          up --detach --wait --wait-timeout 300 keycloak
+
       - name: Start HDFS
         run: >
           ./scripts/d3/compose.sh
@@ -247,6 +271,8 @@ jobs:
           ./scripts/d3/compose.sh logs --no-color
           docker inspect --format '{{json .State.Health}}' \
             "$(./scripts/d3/compose.sh ps --all --quiet datanode)" || true
+          docker inspect --format '{{json .State.Health}}' \
+            "$(./scripts/d3/compose.sh ps --all --quiet keycloak)" || true
 
       - name: Remove D3 test environment
         if: always()
