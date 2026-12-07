@@ -19,6 +19,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, status
 
+from .auth import require_resource_manager
 from .errors import ApplicationError, ApplicationErrorResponse
 from .models import Resource, ResourceCreate, ResourceStatus, ResourceUpdate
 from .repository import ResourceIdConflictError, ResourceRepository
@@ -38,6 +39,7 @@ RepositoryDependency = Annotated[ResourceRepository, Depends(get_repository)]
 
 @router.post(
     "",
+    dependencies=[Depends(require_resource_manager)],
     response_model=Resource,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
@@ -146,6 +148,7 @@ def get_resource(
 
 @router.patch(
     "/{resourceId}",
+    dependencies=[Depends(require_resource_manager)],
     response_model=Resource,
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,

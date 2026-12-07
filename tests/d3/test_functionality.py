@@ -139,13 +139,17 @@ def wait_for_history(reservation_id, expected_types):
     deadline = time.monotonic() + 90
     last_error = "events not found"
     while time.monotonic() < deadline:
-        result = subprocess.run(
-            [str(ROOT / "scripts/d3/hdfs.sh"), "dfs", "-cat", LIVE_EVENTS],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
+        try:
+            result = subprocess.run(
+                [str(ROOT / "scripts/d3/hdfs.sh"), "dfs", "-cat", LIVE_EVENTS],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=max(0.001, min(15, deadline - time.monotonic())),
+            )
+        except subprocess.TimeoutExpired:
+            last_error = "HDFS inspection command timed out"
+            continue
         if result.returncode == 0:
             documents = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
             events = [event for event in documents if event.get("reservationId") == reservation_id]
@@ -249,7 +253,7 @@ def test_small_hadoop_job_matches_expected_output():
             cwd=ROOT,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=900,
             check=True,
         )
 

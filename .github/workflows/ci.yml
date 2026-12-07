@@ -256,6 +256,9 @@ jobs:
           ./scripts/d3/compose.sh
           up --build --detach --wait --wait-timeout 300
 
+      - name: Wait for writable HDFS
+        run: timeout 180 ./scripts/d3/hdfs.sh dfsadmin -safemode wait
+
       - name: Run D3 tests
         run: python -m pytest tests/d3/test_functionality.py
 
