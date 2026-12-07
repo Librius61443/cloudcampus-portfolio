@@ -50,10 +50,8 @@ services:
 
     healthcheck:
       test:
-        - CMD
-        - rabbitmq-diagnostics
-        - -q
-        - ping
+        - CMD-SHELL
+        - rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity
       interval: 5s
       timeout: 5s
       retries: 20
