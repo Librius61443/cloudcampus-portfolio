@@ -22,6 +22,10 @@ Required functions:
     test_unknown_access_returns_not_found
 """
 
+# AI USAGE ACKNOWLEDGEMENTS
+# The following code is overall directly from GitHub Copilot (GPT 5.4-mini),
+# but not without verbal instruction and code skeletons, and was developed incrementally.
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
